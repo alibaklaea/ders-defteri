@@ -347,6 +347,8 @@ function kapat(){$('#ov').classList.remove('ac');$('#ov').innerHTML=''}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')kapat()});
 
 /* ============ GÖRÜNÜMLER ============ */
+// Şifreli veri linki: #veri=<dosya>&k=<anahtar> (anahtar adres çubuğundan hemen silinir, sunucuya hiç gitmez)
+const LINK=(()=>{const m=location.hash.match(/veri=([\w-]+)&k=([\w-]+)/);if(!m)return null;history.replaceState(null,'',location.pathname+location.search+'#bugun');return{ad:m[1],k:m[2]}})();
 let V=location.hash.slice(1)||'bugun';
 const UI={hafta:0,kurum:null,ara:'',fk:'',fd:'',odAy:buAy(),rAy:buAy()};
 const MENU=[['bugun','Bugün'],['program','Program'],['kurum','Kurumlar'],['ogrenci','Öğrenciler'],['odeme','Ödemeler'],['rapor','Raporlar'],['ayar','Ayarlar']];
@@ -847,10 +849,29 @@ function driveKurulum(){
 function kodKopyala(){const e=$('#dKod');e.select();e.setSelectionRange(0,e.value.length);let ok=false;try{ok=document.execCommand('copy')}catch(x){}if(ok)toast('Kopyalandı');else if(navigator.clipboard)navigator.clipboard.writeText(e.value).then(()=>toast('Kopyalandı')).catch(()=>{})}
 function driveBagla(){const url=v('dUrl'),an=v('dAn');if(!/^https:\/\/script\.google(usercontent)?\.com\//.test(url))return alert('Adres "https://script.google.com/macros/s/.../exec" şeklinde olmalı.');if(an.length<8)return alert('Anahtar en az 8 karakter olmalı.');S.ayarlar.drive={url,anahtar:an,acik:true};yerelKaydet();kapat();ciz();driveCek(false)}
 
+/* ============ ŞİFRELİ VERİ LİNKİ ============ */
+// GitHub'daki veri/<ad>.enc dosyası AES-GCM ile şifreli; anahtar yalnız linkte. Aynı paket ikinci kez yüklenmez.
+async function sifreliVeriYukle(ad,k){
+ try{
+  const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
+  const r=await fetch('veri/'+ad+'.enc',{cache:'no-store'});if(!r.ok)throw new Error('Veri dosyası bulunamadı');
+  const p=await r.json();
+  const key=await crypto.subtle.importKey('raw',b64(k),'AES-GCM',false,['decrypt']);
+  const acik=await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(p.iv)},key,b64(p.ct));
+  const x=JSON.parse(new TextDecoder().decode(acik));if(!x.surum||!x.ogrenciler)throw new Error('Geçersiz veri');
+  if((S.ayarlar.yuklenenPaketler||[]).includes(ad)){toast('Bu veriler daha önce yüklendi');return}
+  if(S.ogrenciler.length&&!confirm('Linkteki veriler ('+x.ogrenciler.length+' öğrenci) bu cihazdaki '+S.ogrenciler.length+' öğrencinin yerine geçecek. Devam edilsin mi? (Emin değilseniz önce Ayarlar → Yedek indir yapın.)'))return;
+  const eski=S.ayarlar;S=x;const b=bos();S.ayarlar={...b.ayarlar,...(x.ayarlar||{}),sablon:{...SABLON,...((x.ayarlar||{}).sablon||{})},drive:eski.drive||{},yuklenenPaketler:[...(eski.yuklenenPaketler||[]),ad]};
+  for(const k2 of['kurumlar','dersler','ogrenciler','yoklamalar','odemeler','mesajlar'])S[k2]=S[k2]||[];
+  kaydet();ciz();toast(x.ogrenciler.length+' öğrenci yüklendi ✓');
+ }catch(e){alert('Veriler yüklenemedi: '+(e.name==='OperationError'?'link eksik ya da hatalı kopyalanmış':e.message))}
+}
+
 /* ============ BAŞLAT ============ */
 if(!AND&&!DEMO&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 ciz();
 if((DEMO||/[?&]ornek/.test(location.search))&&!S.ogrenciler.length)demoYukle();
+if(LINK&&!DEMO)sifreliVeriYukle(LINK.ad,LINK.k);
 setTimeout(()=>{bildirimKontrol();alarmPlani();driveCek(true)},1500);
 setInterval(()=>{bildirimKontrol();if(!$('#ov').classList.contains('ac'))navCiz()},60000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){bildirimKontrol();if(Date.now()-(window._dc||0)>60000){window._dc=Date.now();driveCek(true)}if(!$('#ov').classList.contains('ac'))ciz()}});
