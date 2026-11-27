@@ -207,6 +207,7 @@ const DEMO=!!window.DD_DEMO;
 const KEY=DEMO?'dersDefteri.ornek':'dersDefteri.v1';
 const SABLON={
  odeme:'Merhaba {veli}, {ogrenci} için {ay} {kurum} ders ücreti ödeme zamanı gelmiştir.\nTutar: {tutar}\nBilgilerinize sunar, iyi günler dilerim.\n{ogretmen}',
+ donem:'Merhaba {veli}, {ogrenci} {paket} derse katıldı ({tarihler}). Bu derslerin ücreti: {tutar}.\nBilgilerinize sunar, iyi günler dilerim.\n{ogretmen}',
  paket:'Merhaba {veli}, {ogrenci} için aldığınız {paket} derslik paket tamamlanmıştır. Yeni paket ücreti: {tutar}.\nBilgilerinize sunar, iyi günler dilerim.\n{ogretmen}',
  devamsizlik:'Merhaba {veli}, {ogrenci} bu hafta {tarih} {gun} günü saat {saat} {ders} dersine katılmadı.\nBilginize sunar, iyi günler dilerim.\n{ogretmen}',
  makbuz:'Merhaba {veli}, {ogrenci} için {ay} ödemesi ({tutar}) alınmıştır. Teşekkür ederim.\n{ogretmen}',
@@ -242,13 +243,22 @@ function beklenen(o,ay){
 }
 const odenen=(o,ay)=>S.odemeler.filter(p=>p.ogrId===o.id&&p.ay===ay).reduce((s,p)=>s+(+p.tutar||0),0);
 function vade(o,ay){const g=Math.min(Math.max(+o.odemeGunu||1,1),28);const k=o.ucretTipi==='ders'?ayEkle(ay,1):ay;return k+'-'+pad(g)}
+const paketli=o=>o.ucretTipi==='paket'||o.ucretTipi==='donem';
 function paketDurum(o){
+ if(o.ucretTipi==='donem'){ // ders yapıldıktan sonra ödenir: her N gelinen derste bir; gelinmeyen ders ücrete girmez
+  const n=+o.paketDers||4,u=+o.ucret||0;
+  const top=S.odemeler.filter(p=>p.ogrId===o.id).reduce((s,p)=>s+(+p.tutar||0),0);
+  const gel=ogrYoklama(o).filter(x=>x.durum==='g').reverse();
+  const odenenDers=u?Math.floor(top/u+1e-6)*n:0;const bekleyen=Math.max(0,gel.length-odenenDers);const blok=Math.floor(bekleyen/n);
+  const kalan=n-bekleyen;const tarihler=gel.slice(odenenDers,odenenDers+(blok?blok*n:bekleyen)).map(x=>x.tarih);
+  return{hak:odenenDers,kul:gel.length,kalan,n,bekleyen,blok,tutar:blok*u,tarihler,ucretYok:!u,durum:!u?'yok':kalan<=0?'gecikti':kalan<=1?'yaklasiyor':'bekliyor'};
+ }
  const top=S.odemeler.filter(p=>p.ogrId===o.id).reduce((s,p)=>s+(+p.tutar||0),0);
  const n=+o.paketDers||4,u=+o.ucret||1;const hak=Math.floor(top/u+1e-6)*n;const kul=devam(o).g;const kalan=hak-kul;
  return{hak,kul,kalan,n,durum:kalan<=0?'gecikti':kalan<=1?'yaklasiyor':'odendi'};
 }
 function ayDurum(o,ay){
- if(o.ucretTipi==='paket'){const p=odenen(o,ay);return{b:0,p,kalan:0,durum:p?'odendi':'yok'}}
+ if(paketli(o)){const p=odenen(o,ay);return{b:0,p,kalan:0,durum:p?'odendi':'yok'}}
  const b=beklenen(o,ay),p=odenen(o,ay),kalan=Math.max(0,b-p),v=vade(o,ay),t=bugun();
  let durum;
  if(o.ucretTipi==='ders'&&ay===buAy())durum=b===0?'yok':p>=b?'odendi':'birikiyor';
@@ -260,7 +270,7 @@ function ayDurum(o,ay){
  return{b,p,kalan,durum,vade:v};
 }
 function borclar(o){
- if(o.ucretTipi==='paket'){const pd=paketDurum(o);return{aylar:[],toplam:pd.kalan<=0?(+o.ucret||0):0,paket:pd,yaklasan:pd.kalan===1}}
+ if(paketli(o)){const pd=paketDurum(o);const due=pd.kalan<=0&&!pd.ucretYok;return{aylar:[],toplam:due?(o.ucretTipi==='donem'?pd.tutar:(+o.ucret||0)):0,paket:pd,yaklasan:pd.kalan===1&&!pd.ucretYok}}
  const aylar=[];let yaklasan=null;
  const list=ogrAylari(o);if(o.ucretTipi==='ders'&&o.aktif)list.push(ayEkle(buAy(),0));
  for(const ay of new Set(list)){const d=ayDurum(o,ay);if(d.kalan>0&&(d.durum==='gecikti'||d.durum==='kismi'&&bugun()>=d.vade))aylar.push({ay,kalan:d.kalan,vade:d.vade,gecikme:gunFark(d.vade,bugun())});else if(d.durum==='yaklasiyor')yaklasan={ay,kalan:d.kalan,vade:d.vade}}
@@ -270,12 +280,13 @@ const DURUM_AD={odendi:'Ödendi',kismi:'Kısmi',gecikti:'Ödeme zamanı geçti',
 const rz=(d,m)=>'<span class="rz '+d+'">'+(m||DURUM_AD[d])+'</span>';
 function ogrRozet(o){
  if(!o.aktif)return rz('yok','Pasif');
+ if(o.ucretTipi==='donem'){const p=paketDurum(o);return p.ucretYok?rz('yok','Ücret girilmedi · '+p.bekleyen+'/'+p.n+' ders'):p.kalan<=0?rz('gecikti',p.bekleyen+' ders · ödeme zamanı'):rz(p.kalan<=1?'yaklasiyor':'bekliyor',p.bekleyen+'/'+p.n+' ders')}
  if(o.ucretTipi==='paket'){const p=paketDurum(o);return p.kalan<=0?rz('gecikti','Paket bitti'):p.kalan<=1?rz('yaklasiyor',p.kalan+' ders kaldı'):rz('odendi',p.kalan+' ders hakkı')}
  const b=borclar(o);if(b.aylar.length)return rz('gecikti',b.aylar.length>1?b.aylar.length+' ay borç':'Ödenmedi');
  if(b.yaklasan)return rz('yaklasiyor','Ödeme yaklaşıyor');
  const d=ayDurum(o,buAy());return rz(d.durum==='bekliyor'?'bekliyor':d.durum);
 }
-const ucretMetni=o=>o.ucretTipi==='aylik'?tl(o.ucret)+' / ay':o.ucretTipi==='ders'?tl(o.ucret)+' / ders':tl(o.ucret)+' / '+(o.paketDers||4)+' ders';
+const ucretMetni=o=>o.ucretTipi==='aylik'?tl(o.ucret)+' / ay':o.ucretTipi==='ders'?tl(o.ucret)+' / ders':o.ucretTipi==='donem'?(+o.ucret?tl(o.ucret):'Ücret ?')+' / gelinen '+(o.paketDers||4)+' ders':tl(o.ucret)+' / '+(o.paketDers||4)+' ders';
 
 /* ============ PLAN / SAAT ============ */
 function gunDersleri(tarih){
@@ -295,7 +306,7 @@ const saatF=n=>(Math.round(n*10)/10).toLocaleString('tr-TR')+' sa';
 function yapilacaklar(){
  const t=bugun(),odeme=[],yaklasan=[],devamsiz=[],yoklamaEksik=[];
  for(const o of S.ogrenciler){if(!o.aktif)continue;const b=borclar(o);
-  if(o.ucretTipi==='paket'){if(b.paket.kalan<=0)odeme.push({o,toplam:+o.ucret||0,aylar:[],paket:b.paket});else if(b.paket.kalan===1)yaklasan.push({o,paket:b.paket,kalan:+o.ucret||0})}
+  if(paketli(o)){if(b.paket.ucretYok){}else if(b.paket.kalan<=0)odeme.push({o,toplam:b.toplam||+o.ucret||0,aylar:[],paket:b.paket});else if(b.paket.kalan===1)yaklasan.push({o,paket:b.paket,kalan:+o.ucret||0})}
   else{if(b.aylar.length)odeme.push({o,toplam:b.toplam,aylar:b.aylar});else if(b.yaklasan)yaklasan.push({o,...b.yaklasan})}}
  const sinir=gunEkle(t,-13);
  for(const y of S.yoklamalar){if(y.iptal||y.tarih<sinir||y.tarih>t)continue;const d=D(y.dersId);if(!d)continue;for(const[oid,du]of Object.entries(y.durum)){if(du==='y'&&!(y.mesaj||{})[oid]){const o=O(oid);if(o&&o.aktif)devamsiz.push({o,y,d})}}}
@@ -313,6 +324,7 @@ const waLink=(tel,m)=>'https://wa.me/'+telNo(tel)+'?text='+encodeURIComponent(m)
 function temelDeg(o){const k=K(o.kurumId);return{veli:o.veli||'Sayın Veli',ogrenci:o.ad,kurum:k&&!k.bireysel?k.ad:'',ogretmen:S.ayarlar.ogretmen||'',paket:o.paketDers||4}}
 function odemeMesaji(o){
  const v=temelDeg(o);
+ if(o.ucretTipi==='donem'){const p=paketDurum(o);const n=p.blok?p.blok*p.n:p.bekleyen;return doldur(S.ayarlar.sablon.donem,{...v,paket:n,tarihler:p.tarihler.map(trT).join(', '),tutar:tl(p.blok?p.tutar:+o.ucret)})}
  if(o.ucretTipi==='paket')return doldur(S.ayarlar.sablon.paket,{...v,tutar:tl(o.ucret)});
  const b=borclar(o);let aylar=b.aylar;let top=b.toplam;
  if(!aylar.length){const y=b.yaklasan||{ay:buAy(),kalan:ayDurum(o,buAy()).kalan||+o.ucret||0};aylar=[y];top=y.kalan}
@@ -367,7 +379,7 @@ const G={};
 G.bugun=()=>{
  const t=bugun(),y=yapilacaklar(),dl=gunDersleri(t);
  const aktif=S.ogrenciler.filter(o=>o.aktif);
- const bek=aktif.reduce((s,o)=>s+beklenen(o,buAy()),0)+aktif.filter(o=>o.ucretTipi==='paket').reduce((s,o)=>s+odenen(o,buAy()),0);
+ const bek=aktif.reduce((s,o)=>s+beklenen(o,buAy()),0)+aktif.filter(paketli).reduce((s,o)=>s+odenen(o,buAy()),0);
  const tah=S.odemeler.filter(p=>p.tarih.startsWith(buAy())).reduce((s,p)=>s+(+p.tutar||0),0);
  const hp=pzt(t);let hy=0;for(const v of S.yoklamalar)if(!v.iptal&&v.tarih>=hp&&v.tarih<=t)for(const d of Object.values(v.durum))if(d==='y')hy++;
  let h='<div class="bas"><div><h2>'+(S.ayarlar.ogretmen?'Merhaba '+esc(S.ayarlar.ogretmen.split(' ')[0])+' 👋':'Bugün')+'</h2><div class="alt-baslik">'+trT(t)+' '+GUNLER[gunNo(t)]+'</div></div><div class="sag gizle-m"><button class="btn" onclick="odemeFormu()">'+ik('odeme')+'Ödeme al</button><button class="btn b" onclick="hizliEkle()">'+ik('arti')+'Ekle</button></div></div>';
@@ -385,8 +397,8 @@ G.bugun=()=>{
  if(y.yoklamaEksik.length)h+='<div class="kart"><h3>Yoklaması alınmamış dersler <span class="rz yaklasiyor">'+y.yoklamaEksik.length+'</span></h3>'+y.yoklamaEksik.map(x=>{const k=K(x.d.kurumId);return '<div class="satir"><span class="nokta" style="background:'+k.renk+'"></span><div><div class="ad">'+esc(x.d.ad)+'</div><div class="ac">'+trT(x.tarih)+' '+GK[gunNo(x.tarih)]+' '+x.d.saat+' · '+esc(k.ad)+'</div></div><div class="sag"><button class="btn s y" onclick="yoklamaAc(\''+x.d.id+'\',\''+x.tarih+'\')">Yoklama al</button></div></div>'}).join('')+'</div>';
  h+='<div class="kart"><h3>Gelmeyenler — veliye haber ver <span class="rz gecikti">'+y.devamsiz.length+'</span>'+(y.devamsiz.length>1?'<span class="sag"><button class="btn s wa" onclick="topluDevamsiz()">'+ik('wa')+'Hepsine sırayla</button></span>':'')+'</h3>'+(y.devamsiz.length?y.devamsiz.map(x=>'<div class="satir"><div><div class="ad">'+esc(x.o.ad)+'</div><div class="ac">'+trT(x.y.tarih)+' '+GK[gunNo(x.y.tarih)]+' · '+esc(x.d.ad)+' · '+esc(K(x.d.kurumId).ad)+'</div></div><div class="sag"><button class="btn s" title="Mesaj gerekmiyor" onclick="mesajYokSay(\''+x.o.id+'\',\''+x.y.id+'\')">Gerek yok</button><button class="btn s wa" onclick="devamsizBildir(\''+x.o.id+'\',\''+x.y.id+'\')">'+ik('wa')+'Bildir</button></div></div>').join(''):'<div class="bos">Haber verilmemiş devamsızlık yok.</div>')+'</div>';
  h+='</div><div>';
- h+='<div class="kart"><h3>Ödeme zamanı gelenler <span class="rz gecikti">'+y.odeme.length+'</span>'+(y.odeme.length>1?'<span class="sag"><button class="btn s wa" onclick="topluOdeme()">'+ik('wa')+'Hepsine hatırlat</button></span>':'')+'</h3>'+(y.odeme.length?y.odeme.map(x=>'<div class="satir tik"><div onclick="ogrDetay(\''+x.o.id+'\')" style="cursor:pointer"><div class="ad">'+esc(x.o.ad)+'</div><div class="ac">'+esc(K(x.o.kurumId)?.ad||'')+' · '+(x.paket?'paket bitti ('+x.paket.kul+' ders yapıldı)':x.aylar.map(a=>ayKisa(a.ay)).join(', ')+' · '+Math.max(...x.aylar.map(a=>a.gecikme))+' gün')+'</div></div><div class="sag"><b class="sayi">'+tl(x.toplam)+'</b><button class="btn s" onclick="odemeFormu(\''+x.o.id+'\')">Ödendi</button><button class="btn s wa" onclick="tekMesaj(\''+x.o.id+'\',\'odeme\')">'+ik('wa')+'</button></div></div>').join(''):'<div class="bos">Zamanı geçmiş ödeme yok. 👍</div>')+'</div>';
- h+='<div class="kart"><h3>Yaklaşan ödemeler <span class="kucuk">('+S.ayarlar.vadeOnce+' gün içinde)</span>'+(y.yaklasan.length>1?'<span class="sag"><button class="btn s" onclick="topluYaklasan()">'+ik('wa')+'Önceden hatırlat</button></span>':'')+'</h3>'+(y.yaklasan.length?y.yaklasan.map(x=>'<div class="satir"><div onclick="ogrDetay(\''+x.o.id+'\')" style="cursor:pointer"><div class="ad">'+esc(x.o.ad)+'</div><div class="ac">'+esc(K(x.o.kurumId)?.ad||'')+' · '+(x.paket?'1 ders hakkı kaldı':trT(x.vade))+'</div></div><div class="sag"><b class="sayi">'+tl(x.kalan)+'</b><button class="btn s" onclick="odemeFormu(\''+x.o.id+'\')">Ödendi</button><button class="btn s wa" onclick="tekMesaj(\''+x.o.id+'\',\'odeme\')">'+ik('wa')+'</button></div></div>').join(''):'<div class="bos">Önümüzdeki günlerde ödeme günü yok.</div>')+'</div>';
+ h+='<div class="kart"><h3>Ödeme zamanı gelenler <span class="rz gecikti">'+y.odeme.length+'</span>'+(y.odeme.length>1?'<span class="sag"><button class="btn s wa" onclick="topluOdeme()">'+ik('wa')+'Hepsine hatırlat</button></span>':'')+'</h3>'+(y.odeme.length?y.odeme.map(x=>'<div class="satir tik"><div onclick="ogrDetay(\''+x.o.id+'\')" style="cursor:pointer"><div class="ad">'+esc(x.o.ad)+'</div><div class="ac">'+esc(K(x.o.kurumId)?.ad||'')+' · '+(x.paket?(x.o.ucretTipi==='donem'?x.paket.bekleyen+' derse geldi: '+x.paket.tarihler.map(d=>d.slice(8)+'.'+d.slice(5,7)).join(', '):'paket bitti ('+x.paket.kul+' ders yapıldı)'):x.aylar.map(a=>ayKisa(a.ay)).join(', ')+' · '+Math.max(...x.aylar.map(a=>a.gecikme))+' gün')+'</div></div><div class="sag"><b class="sayi">'+tl(x.toplam)+'</b><button class="btn s" onclick="odemeFormu(\''+x.o.id+'\')">Ödendi</button><button class="btn s wa" onclick="tekMesaj(\''+x.o.id+'\',\'odeme\')">'+ik('wa')+'</button></div></div>').join(''):'<div class="bos">Zamanı geçmiş ödeme yok. 👍</div>')+'</div>';
+ h+='<div class="kart"><h3>Yaklaşan ödemeler <span class="kucuk">('+S.ayarlar.vadeOnce+' gün içinde)</span>'+(y.yaklasan.length>1?'<span class="sag"><button class="btn s" onclick="topluYaklasan()">'+ik('wa')+'Önceden hatırlat</button></span>':'')+'</h3>'+(y.yaklasan.length?y.yaklasan.map(x=>'<div class="satir"><div onclick="ogrDetay(\''+x.o.id+'\')" style="cursor:pointer"><div class="ad">'+esc(x.o.ad)+'</div><div class="ac">'+esc(K(x.o.kurumId)?.ad||'')+' · '+(x.paket?(x.o.ucretTipi==='donem'?'1 ders sonra ödeme ('+x.paket.bekleyen+'/'+x.paket.n+')':'1 ders hakkı kaldı'):trT(x.vade))+'</div></div><div class="sag"><b class="sayi">'+tl(x.kalan)+'</b><button class="btn s" onclick="odemeFormu(\''+x.o.id+'\')">Ödendi</button><button class="btn s wa" onclick="tekMesaj(\''+x.o.id+'\',\'odeme\')">'+ik('wa')+'</button></div></div>').join(''):'<div class="bos">Önümüzdeki günlerde ödeme günü yok.</div>')+'</div>';
  const sm=S.mesajlar.slice(-5).reverse();
  h+='<div class="kart"><h3>Son gönderilen mesajlar</h3>'+(sm.length?sm.map(m=>{const o=O(m.ogrId);return '<div class="satir"><div><div class="ad">'+esc(o?o.ad:'?')+'</div><div class="ac">'+({odeme:'Ödeme',devamsizlik:'Devamsızlık',makbuz:'Ödeme alındı',iptal:'Ders iptali'}[m.tur]||'Mesaj')+' · '+trT(m.tarih)+' '+m.saat+'</div></div></div>'}).join(''):'<div class="bos">Henüz mesaj gönderilmedi.</div>')+'</div>';
  h+='</div></div>';
@@ -446,10 +458,11 @@ G.odeme=()=>{
   const ogr=sirala(S.ogrenciler.filter(o=>o.kurumId===k.id&&(ogrAylari(o).includes(ay)||odenen(o,ay))),'ad');if(!ogr.length)continue;
   let kB=0,kP=0;
   const rows=ogr.map(o=>{const d=ayDurum(o,ay);kB+=d.b;kP+=d.p;let durum=d.durum,ek='';
-   if(o.ucretTipi==='paket'){const pd=paketDurum(o);durum=pd.kalan<=0?'gecikti':pd.kalan<=1?'yaklasiyor':(d.p?'odendi':'bekliyor');ek='<div class="kucuk">'+pd.kul+'/'+pd.hak+' ders kullanıldı</div>'}
+   if(o.ucretTipi==='donem'){const pd=paketDurum(o);durum=pd.ucretYok?'yok':pd.kalan<=0?'gecikti':pd.kalan<=1?'yaklasiyor':(d.p?'odendi':'bekliyor');ek='<div class="kucuk">'+pd.bekleyen+'/'+pd.n+' ders (ödenmemiş)</div>'}
+   else if(o.ucretTipi==='paket'){const pd=paketDurum(o);durum=pd.kalan<=0?'gecikti':pd.kalan<=1?'yaklasiyor':(d.p?'odendi':'bekliyor');ek='<div class="kucuk">'+pd.kul+'/'+pd.hak+' ders kullanıldı</div>'}
    if(o.ucretTipi==='ders')ek='<div class="kucuk">'+devam(o,ay).g+' ders × '+tl(o.ucret)+'</div>';
    if(o.aktif&&(durum==='gecikti'||durum==='kismi'||durum==='yaklasiyor'))unp.push(o);
-   return '<tr><td class="tik" onclick="ogrDetay(\''+o.id+'\')" style="cursor:pointer"><b>'+esc(o.ad)+'</b>'+ek+'</td><td class="sayi">'+(o.ucretTipi==='paket'?tl(o.ucret):tl(d.b))+'</td><td class="sayi">'+tl(d.p)+'</td><td>'+rz(durum==='yaklasiyor'&&o.ucretTipi==='paket'?'yaklasiyor':durum,o.ucretTipi==='paket'&&durum==='gecikti'?'Paket bitti':undefined)+(d.vade&&o.ucretTipi!=='paket'&&d.durum!=='odendi'?'<div class="kucuk">vade '+trT(d.vade)+'</div>':'')+'</td><td class="sayi">'+(d.durum!=='odendi'||o.ucretTipi==='paket'?'<button class="btn s" onclick="odemeFormu(\''+o.id+'\',\''+ay+'\')">Ödeme al</button> ':'')+(o.aktif&&d.durum!=='odendi'&&d.durum!=='yok'?'<button class="btn s wa" onclick="tekMesaj(\''+o.id+'\',\'odeme\')">'+ik('wa')+'</button>':'')+'</td></tr>'}).join('');
+   return '<tr><td class="tik" onclick="ogrDetay(\''+o.id+'\')" style="cursor:pointer"><b>'+esc(o.ad)+'</b>'+ek+'</td><td class="sayi">'+(paketli(o)?tl(o.ucret):tl(d.b))+'</td><td class="sayi">'+tl(d.p)+'</td><td>'+rz(durum==='yaklasiyor'&&o.ucretTipi==='paket'?'yaklasiyor':durum,o.ucretTipi==='paket'&&durum==='gecikti'?'Paket bitti':o.ucretTipi==='donem'&&durum==='gecikti'?'Ödeme zamanı':undefined)+(d.vade&&!paketli(o)&&d.durum!=='odendi'?'<div class="kucuk">vade '+trT(d.vade)+'</div>':'')+'</td><td class="sayi">'+(d.durum!=='odendi'||paketli(o)?'<button class="btn s" onclick="odemeFormu(\''+o.id+'\',\''+ay+'\')">Ödeme al</button> ':'')+(o.aktif&&d.durum!=='odendi'&&d.durum!=='yok'?'<button class="btn s wa" onclick="tekMesaj(\''+o.id+'\',\'odeme\')">'+ik('wa')+'</button>':'')+'</td></tr>'}).join('');
   gB+=kB;gP+=kP;
   h+='<div class="kart" style="border-left:5px solid '+k.renk+'"><h3>'+esc(k.ad)+'<span class="sag kucuk">'+tl(kP)+' / '+tl(kB)+'</span></h3><div class="tasma"><table class="t"><tr><th>Öğrenci</th><th class="sayi">Beklenen</th><th class="sayi">Ödenen</th><th>Durum</th><th></th></tr>'+rows+'</table></div></div>';
  }
@@ -479,7 +492,7 @@ G.ayar=()=>{
  h+='<div class="izgara i2"><div><div class="kart"><h3>Genel</h3><label class="a">Öğretmen adı (mesajların altına yazılır)</label><input class="g" value="'+esc(a.ogretmen)+'" onchange="S.ayarlar.ogretmen=this.value;kaydet();navCiz()"><div class="ik"><div><label class="a">Ülke kodu</label><input class="g" value="'+esc(a.ulke)+'" onchange="S.ayarlar.ulke=this.value.replace(/\\D/g,\'\')||\'90\';kaydet()"></div><div><label class="a">Ödemeyi kaç gün önceden uyar</label><input class="g" type="number" min="0" max="15" value="'+a.vadeOnce+'" onchange="S.ayarlar.vadeOnce=+this.value;kaydet()"></div></div><label class="a">Ders başlamadan kaç dakika önce bildir</label><input class="g" type="number" min="0" max="120" value="'+a.dersOnce+'" onchange="S.ayarlar.dersOnce=+this.value;kaydet()"></div>';
  h+='<div class="kart"><h3>Bildirimler</h3><p class="kucuk">'+(AND?'Uygulama kapalıyken de bildirim gelir: ders başlamadan önce, ders bitince (yoklama), ödeme günü sabahı 09:00 ve gecikmiş ödemeler için her sabah.':'Tarayıcıda bildirimler uygulama açıkken gelir. Kapalıyken de hatırlatma için takvim dosyasını telefon takvimine ekleyin (telefon uygulamasında buna gerek yok).')+'</p><p>Durum: <b>'+({granted:'Açık ✓',denied:'Engellendi ('+(AND?'telefon Ayarlar → Uygulamalar → Ders Defteri → Bildirimler':'tarayıcı ayarlarından')+' izin verin)',default:'Kapalı',yok:'Bu tarayıcı desteklemiyor'}[izin])+'</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn y" onclick="bildirimIzni()">Bildirimleri aç</button><button class="btn" onclick="bildir(\'Ders Defteri\',\'Bildirimler çalışıyor ✓\',\'test\')">Deneme bildirimi</button><button class="btn" onclick="takvimIndir()">📅 Takvim dosyası (.ics)</button></div><p class="kucuk">Takvim dosyası: her öğrencinin aylık ödeme günü (sabah 09:00 alarmlı) ve haftalık dersleriniz ('+a.dersOnce+' dk önce alarmlı). Telefonda açınca Google/iPhone takvimine eklenir.</p></div>';
  h+=''+driveKart()+'<div class="kart"><h3>Yedek ve veri</h3><p class="kucuk">Tüm bilgiler bu cihazda saklanır; Google Drive eşitlemesi açıksa ayrıca yalnız sizin Drive\'ınıza kaydedilir. Drive bağlı değilse haftada bir yedek alıp kendinize gönderin. Başka cihaza geçerken yedeği orada "Yedekten geri yükle" ile açın.</p><p class="kucuk">Son yedek: <b>'+(a.sonYedek?trT(a.sonYedek):'hiç alınmadı')+'</b> · '+S.ogrenciler.length+' öğrenci, '+S.yoklamalar.length+' yoklama, '+S.odemeler.length+' ödeme</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn b" onclick="yedekIndir()">Yedek indir</button><button class="btn" onclick="$(\'#dosya\').click()">Yedekten geri yükle</button><button class="btn" onclick="demoYukle()">Örnek veri yükle</button><button class="btn k" onclick="sifirla()">Tüm verileri sil</button></div></div></div>';
- h+='<div><div class="kart"><h3>WhatsApp mesaj şablonları</h3><p class="kucuk">Kullanılabilir alanlar: <b>{veli} {ogrenci} {kurum} {ay} {tutar} {tarih} {gun} {saat} {ders} {paket} {ogretmen}</b></p>'+[['odeme','Ödeme hatırlatma (aylık / ders başı)'],['paket','Paket bitti'],['devamsizlik','Derse gelmedi'],['makbuz','Ödeme alındı (teşekkür)'],['iptal','Ders iptali']].map(([k,ad])=>'<label class="a">'+ad+'</label><textarea class="g" onchange="S.ayarlar.sablon.'+k+'=this.value;kaydet();toast(\'Kaydedildi\')">'+esc(a.sablon[k])+'</textarea>').join('')+'<div class="ma"><button class="btn s" onclick="if(confirm(\'Şablonlar varsayılana dönsün mü?\')){S.ayarlar.sablon={...SABLON};kaydet();ciz()}">Varsayılana dön</button></div></div></div></div>';
+ h+='<div><div class="kart"><h3>WhatsApp mesaj şablonları</h3><p class="kucuk">Kullanılabilir alanlar: <b>{veli} {ogrenci} {kurum} {ay} {tutar} {tarih} {tarihler} {gun} {saat} {ders} {paket} {ogretmen}</b></p>'+[['odeme','Ödeme hatırlatma (aylık / ders başı)'],['donem','4 ders doldu (gelinen derse göre)'],['paket','Paket bitti'],['devamsizlik','Derse gelmedi'],['makbuz','Ödeme alındı (teşekkür)'],['iptal','Ders iptali']].map(([k,ad])=>'<label class="a">'+ad+'</label><textarea class="g" onchange="S.ayarlar.sablon.'+k+'=this.value;kaydet();toast(\'Kaydedildi\')">'+esc(a.sablon[k])+'</textarea>').join('')+'<div class="ma"><button class="btn s" onclick="if(confirm(\'Şablonlar varsayılana dönsün mü?\')){S.ayarlar.sablon={...SABLON};kaydet();ciz()}">Varsayılana dön</button></div></div></div></div>';
  return h;
 };
 
@@ -487,10 +500,11 @@ G.ayar=()=>{
 function ogrDetay(id){
  const o=O(id),k=K(o.kurumId),d=devam(o),b=borclar(o);
  let h='<div class="mb"><div><h2>'+esc(o.ad)+'</h2><div class="alt-baslik">'+kurumCip(k)+' '+ogrDersleri(o).map(x=>'<span class="cip">'+GK[x.gun]+' '+x.saat+' '+esc(x.ad)+'</span>').join(' ')+'</div></div><button class="x" onclick="kapat()">×</button></div>';
- h+='<div class="izgara i4"><div class="stat"><div class="e">Geldiği hafta</div><div class="d">'+d.hafta+'<span class="kucuk"> / '+d.kayitHafta+'</span></div><div class="k">kayıttan beri</div></div><div class="stat"><div class="e">Ders</div><div class="d">'+d.g+'</div><div class="k">'+d.y+' gelmedi · '+d.i+' izinli</div></div><div class="stat"><div class="e">Devam</div><div class="d">'+(d.oran===null?'—':'%'+d.oran)+'</div></div><div class="stat"><div class="e">'+(o.ucretTipi==='paket'?'Paket':'Borç')+'</div><div class="d" style="color:'+(b.toplam?'var(--red)':'var(--grn)')+'">'+(o.ucretTipi==='paket'?b.paket.kalan+' ders':tl(b.toplam))+'</div><div class="k">'+(o.ucretTipi==='paket'?'hak kaldı ('+b.paket.kul+'/'+b.paket.hak+')':ucretMetni(o))+'</div></div></div>';
+ h+='<div class="izgara i4"><div class="stat"><div class="e">Geldiği hafta</div><div class="d">'+d.hafta+'<span class="kucuk"> / '+d.kayitHafta+'</span></div><div class="k">kayıttan beri</div></div><div class="stat"><div class="e">Ders</div><div class="d">'+d.g+'</div><div class="k">'+d.y+' gelmedi · '+d.i+' izinli</div></div><div class="stat"><div class="e">Devam</div><div class="d">'+(d.oran===null?'—':'%'+d.oran)+'</div></div><div class="stat"><div class="e">'+(o.ucretTipi==='donem'?'Ödenmemiş ders':o.ucretTipi==='paket'?'Paket':'Borç')+'</div><div class="d" style="color:'+(b.toplam?'var(--red)':'var(--grn)')+'">'+(o.ucretTipi==='donem'?b.paket.bekleyen+' / '+b.paket.n:o.ucretTipi==='paket'?b.paket.kalan+' ders':tl(b.toplam))+'</div><div class="k">'+(o.ucretTipi==='donem'?(b.toplam?'ödenecek '+tl(b.toplam):ucretMetni(o)):o.ucretTipi==='paket'?'hak kaldı ('+b.paket.kul+'/'+b.paket.hak+')':ucretMetni(o))+'</div></div></div>';
  h+='<div class="kucuk" style="margin:10px 0">Veli: <b>'+esc(o.veli||'—')+'</b> · '+(o.tel?'<a href="tel:'+esc(o.tel)+'">'+esc(o.tel)+'</a>':'telefon yok')+' · Kayıt: '+trT(o.kayit)+' · Ödeme günü: her ayın '+(o.odemeGunu||1)+'\'i'+(o.aktif?'':' · <b>Pasif</b> ('+trT(o.ayrilis)+')')+(o.not?'<br>Not: '+esc(o.not):'')+'</div>';
  h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"><button class="btn y" onclick="odemeFormu(\''+o.id+'\')">'+ik('odeme')+'Ödeme al</button><button class="btn wa" onclick="tekMesaj(\''+o.id+'\',\'odeme\')">'+ik('wa')+'Ödeme hatırlat</button><button class="btn" onclick="tekMesaj(\''+o.id+'\',\'serbest\')">'+ik('wa')+'Serbest mesaj</button><button class="btn" onclick="ogrFormu(\''+o.id+'\')">Düzenle</button></div>';
- if(o.ucretTipi!=='paket'){const aylar=ogrAylari(o).slice(-12);h+='<h3 style="margin:8px 0">Aylara göre ödeme</h3><div class="aylar">'+aylar.map(a=>{const x=ayDurum(o,a);return '<div class="ay '+x.durum+'" title="'+DURUM_AD[x.durum]+'" onclick="'+(x.durum!=='odendi'?'odemeFormu(\''+o.id+'\',\''+a+'\')':'')+'" style="cursor:pointer"><b>'+ayKisa(a)+'</b>'+(x.durum==='odendi'?'✓ '+tl(x.p):x.b?tl(x.kalan):'—')+'</div>'}).join('')+'</div>'}
+ if(o.ucretTipi==='donem'){const p=paketDurum(o);h+='<h3 style="margin:8px 0">Ödemesi alınmamış dersler</h3><div class="kucuk">'+(p.tarihler.length?p.tarihler.map(trT).join(' · '):'Yok, ödemeler güncel.')+'</div>'}
+ if(!paketli(o)){const aylar=ogrAylari(o).slice(-12);h+='<h3 style="margin:8px 0">Aylara göre ödeme</h3><div class="aylar">'+aylar.map(a=>{const x=ayDurum(o,a);return '<div class="ay '+x.durum+'" title="'+DURUM_AD[x.durum]+'" onclick="'+(x.durum!=='odendi'?'odemeFormu(\''+o.id+'\',\''+a+'\')':'')+'" style="cursor:pointer"><b>'+ayKisa(a)+'</b>'+(x.durum==='odendi'?'✓ '+tl(x.p):x.b?tl(x.kalan):'—')+'</div>'}).join('')+'</div>'}
  const yk=ogrYoklama(o).slice(0,20);
  h+='<div class="izgara i2" style="margin-top:14px"><div><h3 style="margin-bottom:6px">Son yoklamalar</h3>'+(yk.length?yk.map(x=>{const ds=D(x.dersId);const m=(x.y.mesaj||{})[o.id];return '<div class="satir"><div><div class="ad" style="font-weight:500">'+trT(x.tarih)+' '+GK[gunNo(x.tarih)]+'</div><div class="ac">'+esc(ds?ds.ad:'')+'</div></div><div class="sag">'+(x.durum==='g'?rz('odendi','Geldi'):x.durum==='y'?rz('gecikti','Gelmedi'):rz('yaklasiyor','İzinli'))+(x.durum==='y'?(m?'<span class="kucuk">'+(m==='-'?'—':'veliye bildirildi')+'</span>':'<button class="btn s wa" onclick="devamsizBildir(\''+o.id+'\',\''+x.y.id+'\')">'+ik('wa')+'</button>'):'')+'</div></div>'}).join(''):'<div class="bos">Yoklama yok.</div>')+'</div>';
  const od=S.odemeler.filter(p=>p.ogrId===o.id).sort((a,b)=>b.tarih.localeCompare(a.tarih));
@@ -560,12 +574,12 @@ function ogrFormu(id,kid){
  '<label class="a">Kurum</label><select class="g" id="oK" onchange="ogrDersCiz(this.value,[])">'+S.kurumlar.map(k=>'<option value="'+k.id+'"'+(k.id===o.kurumId?' selected':'')+'>'+esc(k.ad)+'</option>').join('')+'</select>'+
  '<label class="a">Katıldığı ders saatleri</label><div class="secim" id="oDers"></div>'+
  '<div class="ik"><div><label class="a">Veli adı</label><input class="g" id="oVeli" value="'+esc(o.veli)+'" placeholder="Örn. Ayşe Hanım"></div><div><label class="a">Veli WhatsApp telefonu</label><input class="g" id="oTel" type="tel" value="'+esc(o.tel)+'" placeholder="05xx xxx xx xx"></div></div>'+
- '<div class="ik"><div><label class="a">Ücret şekli</label><select class="g" id="oTip" onchange="$(\'#paketAlan\').style.display=this.value===\'paket\'?\'block\':\'none\'">'+[['aylik','Aylık sabit ücret'],['ders','Ders başı ücret'],['paket','Paket (örn. 4 ders)']].map(([k,a])=>'<option value="'+k+'"'+(o.ucretTipi===k?' selected':'')+'>'+a+'</option>').join('')+'</select></div><div><label class="a">Ücret (₺)</label><input class="g" id="oUc" type="number" value="'+esc(o.ucret)+'"></div></div>'+
- '<div id="paketAlan" style="display:'+(o.ucretTipi==='paket'?'block':'none')+'"><label class="a">Paket kaç ders</label><input class="g" id="oPk" type="number" value="'+(o.paketDers||4)+'"></div>'+
+ '<div class="ik"><div><label class="a">Ücret şekli</label><select class="g" id="oTip" onchange="$(\'#paketAlan\').style.display=(this.value===\'paket\'||this.value===\'donem\')?\'block\':\'none\'">'+[['aylik','Aylık sabit ücret'],['ders','Ders başı ücret'],['donem','Her 4 derste bir (gelinen derse göre, sonradan)'],['paket','Paket (önceden ödenir)']].map(([k,a])=>'<option value="'+k+'"'+(o.ucretTipi===k?' selected':'')+'>'+a+'</option>').join('')+'</select></div><div><label class="a">Ücret (₺)</label><input class="g" id="oUc" type="number" value="'+esc(o.ucret)+'"></div></div>'+
+ '<div id="paketAlan" style="display:'+(paketli(o)?'block':'none')+'"><label class="a">Kaç derste bir ödeme</label><input class="g" id="oPk" type="number" value="'+(o.paketDers||4)+'"></div>'+
  '<div class="ik"><div><label class="a">Ödeme günü (her ayın)</label><input class="g" id="oGun" type="number" min="1" max="28" value="'+(o.odemeGunu||1)+'"></div><div><label class="a">Kayıt (başlama) tarihi</label><input class="g" id="oKay" type="date" value="'+(o.kayit||bugun())+'"></div></div>'+
  '<label class="a">Not</label><input class="g" id="oNot" value="'+esc(o.not)+'" placeholder="Sınıfı, okulu, özel durum…">'+
  (id?'<label class="a" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="oAkt"'+(o.aktif?' checked':'')+'> Aktif (kursa devam ediyor)</label>':'')+
- '<p class="kucuk">Ders başı ücrette borç, o ay yoklamada "geldi" işaretlenen ders sayısından hesaplanır ve ertesi ayın ödeme gününde istenir. Paket ücrette ders hakkı bitince ödeme zamanı gelir.</p>'+
+ '<p class="kucuk">Ders başı ücrette borç, o ay yoklamada "geldi" işaretlenen ders sayısından hesaplanır ve ertesi ayın ödeme gününde istenir. "Her 4 derste bir" seçilirse yalnız gelinen dersler sayılır; 4. dersten sonra ödeme zamanı gelir. Paket ücrette ders hakkı bitince ödeme zamanı gelir.</p>'+
  '<div class="ma">'+(id?'<button class="btn k" onclick="ogrSil(\''+id+'\')">Sil</button>':'')+'<button class="btn" onclick="kapat()">Vazgeç</button><button class="btn b" onclick="ogrKaydet(\''+(id||'')+'\')">Kaydet</button></div>');
  ogrDersCiz(o.kurumId,sec);setTimeout(()=>{if(!id)$('#oAd')?.focus()},50);
 }
@@ -598,18 +612,18 @@ function odemeFormu(oid,ay){
 }
 function odemeVarsayilan(ay){
  const o=O(v('pO'));if(!o)return;
- if(!ay&&o.ucretTipi!=='paket'){const b=borclar(o);const ilk=b.aylar[0]?.ay||b.yaklasan?.ay||ogrAylari(o).find(a=>ayDurum(o,a).kalan>0)||buAy();$('#pAy').value=ilk}
- $('#pBilgi').innerHTML=ucretMetni(o)+' · '+ogrRozet(o)+(o.ucretTipi==='paket'?' · '+paketDurum(o).kalan+' ders hakkı var':'');
+ if(!ay&&!paketli(o)){const b=borclar(o);const ilk=b.aylar[0]?.ay||b.yaklasan?.ay||ogrAylari(o).find(a=>ayDurum(o,a).kalan>0)||buAy();$('#pAy').value=ilk}
+ $('#pBilgi').innerHTML=ucretMetni(o)+' · '+ogrRozet(o)+(o.ucretTipi==='donem'?' · '+paketDurum(o).bekleyen+' ders ödenmemiş':o.ucretTipi==='paket'?' · '+paketDurum(o).kalan+' ders hakkı var':'');
  odemeTutar();
 }
-function odemeTutar(){const o=O(v('pO'));if(!o)return;const n=+v('pN')||1;let t=0;if(o.ucretTipi==='aylik'){for(let i=0;i<n;i++){const a=ayEkle(v('pAy'),i);const d=ayDurum(o,a);t+=d.b?d.kalan:+o.ucret||0}}else if(o.ucretTipi==='ders'){t=ayDurum(o,v('pAy')).kalan}else t=(+o.ucret||0)*n;$('#pT').value=t||''}
+function odemeTutar(){const o=O(v('pO'));if(!o)return;const n=+v('pN')||1;let t=0;if(o.ucretTipi==='aylik'){for(let i=0;i<n;i++){const a=ayEkle(v('pAy'),i);const d=ayDurum(o,a);t+=d.b?d.kalan:+o.ucret||0}}else if(o.ucretTipi==='ders'){t=ayDurum(o,v('pAy')).kalan}else if(o.ucretTipi==='donem'){const p=paketDurum(o);t=(p.blok||1)*(+o.ucret||0)}else t=(+o.ucret||0)*n;$('#pT').value=t||''}
 function odemeKaydet(){
  const o=O(v('pO'));if(!o)return alert('Öğrenci seçin');const top=+v('pT');if(!top)return alert('Tutarı yazın');
  const n=+v('pN')||1,ay0=v('pAy')||buAy(),yontem=(document.querySelector('[name=pY]:checked')||{}).value||'';
  const parca=Math.round(top/n*100)/100;const aylar=[];
- for(let i=0;i<n;i++){const ay=o.ucretTipi==='paket'?ay0:ayEkle(ay0,i);aylar.push(ay);S.odemeler.push({id:uid(),ogrId:o.id,tutar:i===n-1?Math.round((top-parca*(n-1))*100)/100:parca,tarih:v('pTar')||bugun(),ay,yontem,not:v('pNot')})}
+ for(let i=0;i<n;i++){const ay=paketli(o)?ay0:ayEkle(ay0,i);aylar.push(ay);S.odemeler.push({id:uid(),ogrId:o.id,tutar:i===n-1?Math.round((top-parca*(n-1))*100)/100:parca,tarih:v('pTar')||bugun(),ay,yontem,not:v('pNot')})}
  kaydet();const mak=$('#pMak').checked;kapat();ciz();toast('Ödeme kaydedildi: '+tl(top));
- if(mak){const ayM=n>1?ayAd(aylar[0])+' – '+ayAd(aylar[n-1]):ayAd(aylar[0])+(o.ucretTipi==='paket'?' (paket)':'');kuyruk([{o,tur:'makbuz',metin:doldur(S.ayarlar.sablon.makbuz,{...temelDeg(o),ay:ayM,tutar:tl(top)})}],'Ödeme alındı mesajı')}
+ if(mak){const ayM=n>1?ayAd(aylar[0])+' – '+ayAd(aylar[n-1]):ayAd(aylar[0])+(o.ucretTipi==='paket'?' (paket)':o.ucretTipi==='donem'?' ('+(o.paketDers||4)+' ders)':'');kuyruk([{o,tur:'makbuz',metin:doldur(S.ayarlar.sablon.makbuz,{...temelDeg(o),ay:ayM,tutar:tl(top)})}],'Ödeme alındı mesajı')}
 }
 function odemeSil(id){if(!confirm('Bu ödeme kaydı silinsin mi?'))return;S.odemeler=S.odemeler.filter(p=>p.id!==id);kaydet();ciz()}
 
@@ -683,7 +697,7 @@ function csvYoklama(){const r=[['Tarih','Gün','Saat','Kurum','Ders','Öğrenci'
 function csvAylik(){const ay=UI.rAy;csv('odeme-tablosu-'+ay+'.csv',[['Kurum','Öğrenci','Beklenen','Ödenen','Kalan','Durum'],...S.ogrenciler.filter(o=>ogrAylari(o).includes(ay)).map(o=>{const d=ayDurum(o,ay);return[K(o.kurumId)?.ad,o.ad,d.b,d.p,d.kalan,DURUM_AD[d.durum]]})])}
 function takvimIndir(){
  const L=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Ders Defteri//TR','CALSCALE:GREGORIAN','X-WR-CALNAME:Ders Defteri'];const dt=s=>s.replace(/-/g,'');const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';const e=s=>String(s).replace(/([,;\\])/g,'\\$1').replace(/\n/g,'\\n');
- for(const o of S.ogrenciler){if(!o.aktif||o.ucretTipi==='paket')continue;let ilk=vade(o,buAy());if(ilk<bugun())ilk=vade(o,ayEkle(buAy(),1));
+ for(const o of S.ogrenciler){if(!o.aktif||paketli(o))continue;let ilk=vade(o,buAy());if(ilk<bugun())ilk=vade(o,ayEkle(buAy(),1));
   L.push('BEGIN:VEVENT','UID:odeme-'+o.id+'@dersdefteri','DTSTAMP:'+st,'DTSTART;VALUE=DATE:'+dt(ilk),'DTEND;VALUE=DATE:'+dt(gunEkle(ilk,1)),'RRULE:FREQ=MONTHLY','SUMMARY:'+e('💰 Ödeme: '+o.ad+' ('+(K(o.kurumId)?.ad||'')+')'),'DESCRIPTION:'+e(ucretMetni(o)+' · Veli: '+(o.veli||'')+' '+(o.tel||'')),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e('Ödeme günü: '+o.ad),'TRIGGER:PT9H','END:VALARM','END:VEVENT')}
  for(const d of S.dersler){const k=K(d.kurumId);if(!k||!dersOgr(d).length)continue;let t=bugun();while(gunNo(t)!==+d.gun)t=gunEkle(t,1);const[h,m]=d.saat.split(':');
   L.push('BEGIN:VEVENT','UID:ders-'+d.id+'@dersdefteri','DTSTAMP:'+st,'DTSTART:'+dt(t)+'T'+h+m+'00','DURATION:PT'+(+d.sure||60)+'M','RRULE:FREQ=WEEKLY','SUMMARY:'+e(d.ad+' · '+k.ad),'DESCRIPTION:'+e(dersOgr(d).map(o=>o.ad).join(', ')),'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+e(d.ad),'TRIGGER:-PT'+(+S.ayarlar.dersOnce||15)+'M','END:VALARM','END:VEVENT')}
@@ -772,7 +786,7 @@ function alarmPlani(){
   const once=bas-(+S.ayarlar.dersOnce||15)*60000;if(once>simdi)L.push({t:once,b:'⏰ '+d.saat+' '+d.ad,g:k.ad+' · '+n+' öğrenci',id:'d'+d.id+tt});
   const son=bas+(+d.sure||60)*60000;if(!y&&son>simdi)L.push({t:son,b:'📝 Yoklamayı girin: '+d.ad,g:d.saat+' dersi bitti ('+k.ad+'). Gelmeyen varsa veliye haber verin.',id:'y'+d.id+tt})}}
  const gunler={};
- for(const o of S.ogrenciler){if(!o.aktif||o.ucretTipi==='paket')continue;
+ for(const o of S.ogrenciler){if(!o.aktif||paketli(o))continue;
   for(let i=0;i<2;i++){const ay=ayEkle(buAy(),i-(o.ucretTipi==='ders'?1:0));const vd=vade(o,ay);if(vd<t||gunFark(t,vd)>40)continue;const d=ayDurum(o,ay);if(o.ucretTipi==='aylik'&&d.p>=(+o.ucret||0))continue;(gunler[vd]=gunler[vd]||[]).push(o.ad)}}
  for(const[vd,ad]of Object.entries(gunler)){const z=ms(vd,'09:00');if(z>simdi)L.push({t:z,b:'💰 Bugün ödeme günü ('+ad.length+' öğrenci)',g:ad.join(', ')+' — veliye hatırlatmak için dokunun',id:'o'+vd})}
  const gec=yapilacaklar().odeme;
