@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1d2640">
+<title>Ders Defteri — Özel ders öğretmenleri için yoklama, ödeme ve veli takibi</title>
+<meta name="description" content="Birden çok kurumda ve bireysel ders verenler için: yoklama, kaç hafta geldi, hangi ayın ödemesi, ödeme günü bildirimi ve veliye hazır WhatsApp mesajı.">
+<meta property="og:title" content="Ders Defteri">
+<meta property="og:description" content="Kursiyer yoklaması, aylık ödeme takibi ve veliye WhatsApp mesajı — tek uygulamada. Örnek sürümü hemen deneyin.">
+<meta property="og:image" content="img/01-bugun.jpg">
+<link rel="icon" href="ornek/icon.svg">
+<style>
+:root{--ink:#1d2640;--ink2:#3a4361;--paper:#f6f3ec;--line:#e5dfd2;--muted:#6d7284;--acc:#0f766e;--acc2:#e0f2ef;--amb:#e0a526;--wa:#1faa59}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+.kap{max-width:1120px;margin:0 auto;padding:0 22px}
+header{background:var(--ink);color:#fff;position:relative;overflow:hidden}
+header .ust{display:flex;align-items:center;gap:12px;padding:18px 0}
+header .ust img{width:38px;height:38px}
+header .ust b{font-size:20px}
+header .ust a{margin-left:auto;font-size:15px;color:#cfd4e6;text-decoration:none}
+.kahraman{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:36px 0 0}
+.kahraman h1{font-size:46px;line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
+.kahraman h1 em{font-style:normal;color:var(--amb)}
+.kahraman p{font-size:19px;color:#cfd4e6;margin:0 0 26px;max-width:540px}
+.butonlar{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:14px;font-weight:700;text-decoration:none;font-size:17px;border:2px solid transparent}
+.btn.ana{background:var(--amb);color:var(--ink)}
+.btn.ikinci{border-color:#47507a;color:#fff}
+.btn:hover{filter:brightness(1.07)}
+.kucuk{font-size:14px;color:#9aa2bf;margin-top:14px}
+.telefon{border:10px solid #0d1222;border-bottom:0;border-radius:42px 42px 0 0;overflow:hidden;background:#0d1222;max-width:360px;margin:0 auto;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.telefon img{display:block;width:100%}
+.cerceve{border:8px solid #10162a;border-radius:34px;overflow:hidden;background:#10162a;box-shadow:0 18px 50px rgba(29,38,64,.25)}
+.cerceve img{display:block;width:100%}
+.serit{background:#fff;border-bottom:1px solid var(--line)}
+.serit .kap{display:grid;grid-template-columns:repeat(4,1fr);gap:18px;padding:26px 22px}
+.serit div b{display:block;font-size:26px;color:var(--acc)}
+.serit div span{font-size:15px;color:var(--muted)}
+section{padding:70px 0;border-bottom:1px solid var(--line)}
+section:nth-of-type(even){background:#fbf9f4}
+.bolum{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
+.bolum.ters .metin{order:2}
+.etiket{display:inline-block;background:var(--acc2);color:var(--acc);font-weight:700;font-size:13px;padding:4px 12px;border-radius:20px;letter-spacing:.03em;text-transform:uppercase}
+h2{font-size:34px;line-height:1.15;margin:12px 0 14px;letter-spacing:-.01em}
+.metin p{color:var(--ink2);margin:0 0 14px}
+.metin ul{padding:0;margin:0;list-style:none}
+.metin li{padding:7px 0 7px 32px;position:relative;color:var(--ink2)}
+.metin li:before{content:"";position:absolute;left:0;top:11px;width:20px;height:20px;border-radius:50%;background:var(--acc) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12l4 4 8-8'/%3E%3C/svg%3E") center/14px no-repeat}
+.ikili{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.ikili .cerceve:nth-child(2){margin-top:46px}
+.tek{max-width:330px;margin:0 auto}
+.mesaj{background:#e7f8ee;border:1px solid #c4ead3;border-radius:16px 16px 16px 4px;padding:14px 16px;font-size:15px;color:#1b3a2a;max-width:440px;margin:18px 0;white-space:pre-line;box-shadow:0 6px 18px rgba(0,0,0,.06)}
+.bildirim{max-width:520px;margin:0 auto;border-radius:22px;overflow:hidden;box-shadow:0 18px 50px rgba(29,38,64,.25)}
+.bildirim img{display:block;width:100%}
+.izgara{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}
+.kart{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px}
+.kart h3{margin:0 0 8px;font-size:19px}
+.kart p{margin:0;color:var(--ink2);font-size:15.5px}
+.masaustu{border-radius:14px;overflow:hidden;border:1px solid var(--line);box-shadow:0 18px 50px rgba(29,38,64,.2);margin-top:30px}
+.masaustu img{display:block;width:100%}
+.son{background:var(--ink);color:#fff;text-align:center;padding:70px 0}
+.son h2{color:#fff}
+.son p{color:#cfd4e6;max-width:620px;margin:0 auto 26px}
+.son .butonlar{justify-content:center}
+footer{background:#141b31;color:#8e95ad;font-size:14px;text-align:center;padding:22px}
+.sss{max-width:780px;margin:30px auto 0}
+.sss details{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin-bottom:10px}
+.sss summary{font-weight:700;cursor:pointer}
+.sss p{margin:10px 0 0;color:var(--ink2)}
+@media(max-width:860px){
+ .kahraman{grid-template-columns:1fr;padding-top:10px}
+ .kahraman h1{font-size:34px}
+ .bolum{grid-template-columns:1fr;gap:30px}
+ .bolum.ters .metin{order:0}
+ h2{font-size:27px}
+ .serit .kap{grid-template-columns:repeat(2,1fr)}
+ .izgara{grid-template-columns:1fr}
+ section{padding:50px 0}
+ .telefon{max-width:300px}
+}
+</style>
+</head>
+<body>
+<header>
+ <div class="kap">
+  <div class="ust"><img src="ornek/icon.svg" alt=""><b>Ders Defteri</b><a href="#ozellikler">Özellikler ↓</a></div>
+  <div class="kahraman">
+   <div>
+    <h1>Kim geldi, kim ödedi, kime haber verilecek? <em>Tek bakışta.</em></h1>
+    <p>Birden çok kurumda ve bireysel ders veren öğretmenler için: yoklama, öğrencinin kaç hafta geldiği, hangi ayın ödemesinin alındığı, ödeme günü bildirimi ve veliye hazır WhatsApp mesajı.</p>
+    <div class="butonlar"><a class="btn ana" href="ornek/">▶ Örnek sürümü aç</a><a class="btn ikinci" href="#ozellikler">Nasıl çalışır?</a></div>
+    <div class="kucuk">Örnek sürüm hayalî öğrencilerle doludur; telefonda ya da bilgisayarda kurulum gerektirmeden açılır.</div>
+   </div>
+   <div class="telefon"><img src="img/01-bugun.jpg" alt="Bugün ekranı"></div>
+  </div>
+ </div>
+</header>
+
+<div class="serit"><div class="kap">
+ <div><b>Kurum kurum</b><span>Her kurum ve bireysel dersler ayrı başlıkta</span></div>
+ <div><b>Haftalık yoklama</b><span>Geldi · Gelmedi · İzinli, tek dokunuş</span></div>
+ <div><b>Ay ay ödeme</b><span>Hangi ay için ödendiği kayıtlı</span></div>
+ <div><b>WhatsApp</b><span>Veliye hazır mesaj, tek dokunuşla</span></div>
+</div></div>
+
+<section id="ozellikler"><div class="kap bolum">
+ <div class="metin">
+  <span class="etiket">Her sabah</span>
+  <h2>Bugün ne yapmanız gerektiği önünüzde</h2>
+  <p>Uygulamayı açınca "Bugün" ekranı karşılar. Yapılacak her şey listelenir, unutulan bir şey kalmaz.</p>
+  <ul><li>Bugünkü dersler ve yoklama durumu</li><li>Ödeme zamanı gelen ve geçen öğrenciler, kaç gün geçtiği</li><li>Derse gelmeyen, velisine henüz haber verilmeyen öğrenciler</li><li>Yoklaması alınmamış dersler</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/02-odeme-zamani.jpg" alt="Ödeme zamanı gelenler"></div><div class="cerceve"><img loading="lazy" src="img/03-gelmeyenler.jpg" alt="Gelmeyenler"></div></div>
+</div></section>
+
+<section><div class="kap bolum ters">
+ <div class="metin">
+  <span class="etiket">Veliye WhatsApp</span>
+  <h2>"Bu ay kurs ücreti" mesajı hazır gelir</h2>
+  <p>Ödeme günü gelen öğrencinin velisine mesaj, öğrencinin adı, hangi ay olduğu ve tutarıyla hazır yazılır. Siz yalnızca <b>Gönder</b>'e basarsınız. "Hepsine hatırlat" ile veliler sırayla açılır.</p>
+  <div class="mesaj">Merhaba Ayşe Hanım, Ahmet Yılmaz için Kasım 2026 ayı Bilge Koleji ders ücreti ödeme zamanı gelmiştir.
+Tutar: 1.500 ₺
+Bilgilerinize sunar, iyi günler dilerim.</div>
+  <ul><li>Birkaç ay birikmişse aylar ve toplam tek mesajda</li><li>Ödeme alınınca "ödemeniz alındı, teşekkürler" mesajı</li><li>Ders iptalinde tüm grubun velilerine haber</li><li>Mesaj metinlerini kendinize göre değiştirebilirsiniz</li></ul>
+ </div>
+ <div class="tek"><div class="cerceve"><img loading="lazy" src="img/06-odeme-wa.jpg" alt="Ödeme hatırlatma mesajı"></div></div>
+</div></section>
+
+<section><div class="kap bolum">
+ <div class="metin">
+  <span class="etiket">Yoklama</span>
+  <h2>Gelmeyen öğrencinin velisine "bu hafta gelmedi"</h2>
+  <p>Ders bitince yoklamayı girersiniz: "Hepsi geldi" der, gelmeyeni işaretlersiniz. Kaydedince uygulama sorar: <i>velilere bildirilsin mi?</i></p>
+  <div class="mesaj">Merhaba Tuğba Hanım, Can Bulut bu hafta Cuma günü saat 14:00 7. sınıf etüt dersine katılmadı.
+Bilginize sunar, iyi günler dilerim.</div>
+  <ul><li>Geldi / Gelmedi / İzinli; izinli devamsızlığa sayılmaz</li><li>Ders iptali ve işlenen konu notu</li><li>Telafi ya da ek dersi farklı tarihe kaydetme</li><li>Hangi velilere haber verildiği kayıtlı</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/04-yoklama.jpg" alt="Yoklama"></div><div class="cerceve"><img loading="lazy" src="img/05-devamsizlik-wa.jpg" alt="Devamsızlık mesajı"></div></div>
+</div></section>
+
+<section><div class="kap bolum ters">
+ <div class="metin">
+  <span class="etiket">Kurumlar</span>
+  <h2>Her kurum ayrı başlık, bireysel dersler ayrı</h2>
+  <p>Kolej, kültür merkezi, etüt merkezi, birebir dersler… Her birinin ders saatleri, öğrencileri ve o ayın geliri ayrı görünür.</p>
+  <ul><li>Haftalık ders saati ve bu ay yapılan saat</li><li>Kurum size saat başı ödüyorsa hak ediş hesabı</li><li>Her öğrenci: kaç hafta geldi, devam yüzdesi, ödeme durumu</li><li>Haftalık programda bütün kurumlar renkli, bir arada</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/08-kurum.jpg" alt="Kurum ekranı"></div><div class="cerceve"><img loading="lazy" src="img/07-program.jpg" alt="Haftalık program"></div></div>
+</div></section>
+
+<section><div class="kap bolum">
+ <div class="metin">
+  <span class="etiket">Öğrenci kartı</span>
+  <h2>Kaç hafta geldi, hangi ayları ödedi</h2>
+  <p>Öğrenciye dokununca bütün geçmişi açılır: kayıttan beri kaç haftanın kaçında geldiği, aylara göre ödeme tablosu, son yoklamalar, ödeme geçmişi ve veliye gönderilen mesajlar.</p>
+  <ul><li>Aylık ücret, ders başı ücret ya da paket (ör. 4 ders)</li><li>Paket bitince ödeme zamanı kendiliğinden gelir</li><li>Ayrılan öğrenci "pasif" olur, geçmişi silinmez</li><li>Devamı düşük öğrencileri tek tıkla listeleme</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/11-ogrenci-detay.jpg" alt="Öğrenci kartı"></div><div class="cerceve"><img loading="lazy" src="img/10-ogrenciler.jpg" alt="Öğrenci listesi"></div></div>
+</div></section>
+
+<section><div class="kap bolum ters">
+ <div class="metin">
+  <span class="etiket">Ödemeler</span>
+  <h2>Her ödeme "hangi ay için" kaydedilir</h2>
+  <p>Ay seçip bütün öğrencilerin durumunu görürsünüz: ödendi, kısmi, yaklaşıyor, gecikti. Ödeme alırken ay, tutar, tarih ve ödeme şekli seçilir; 3 aylık peşin ödeme tek seferde girilir.</p>
+  <ul><li>Kurum kurum beklenen, ödenen ve kalan</li><li>Kısmi ödemede kalan tutar takip edilir</li><li>Nakit, havale, kart, kurum üzerinden</li><li>Excel'e aktarma</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/13-odemeler.jpg" alt="Ödemeler"></div><div class="cerceve"><img loading="lazy" src="img/14-odeme-al.jpg" alt="Ödeme al"></div></div>
+</div></section>
+
+<section><div class="kap">
+ <div style="text-align:center;max-width:720px;margin:0 auto"><span class="etiket">Bildirimler</span><h2>Uygulama kapalıyken de haber verir</h2><p style="color:var(--ink2)">Telefon uygulamasında bildirimler kendiliğinden gelir. Aşağıdaki bildirim gerçek bir Android telefonda çekildi.</p></div>
+ <div class="bildirim" style="margin-top:26px"><img loading="lazy" src="img/bildirim.jpg" alt="Ödemesi geciken öğrenciler bildirimi"></div>
+ <div class="izgara">
+  <div class="kart"><h3>⏰ Ders yaklaşıyor</h3><p>Ders başlamadan 15 dakika önce: hangi kurum, hangi grup, kaç öğrenci.</p></div>
+  <div class="kart"><h3>📝 Yoklamayı girin</h3><p>Ders bitince hatırlatır; gelmeyen varsa veliye haber verirsiniz.</p></div>
+  <div class="kart"><h3>💰 Ödeme günü</h3><p>Öğrencinin ödeme günü sabahı 09:00'da; gecikenler için her sabah özet.</p></div>
+ </div>
+</div></section>
+
+<section><div class="kap bolum">
+ <div class="metin">
+  <span class="etiket">Raporlar ve güvenlik</span>
+  <h2>Ay sonu hesabı hazır, veriler güvende</h2>
+  <ul><li>Son 6 ay tahsilat grafiği, kurum bazında gelir</li><li>Kurumlara verilen ders saati ve hak ediş</li><li>Aylık devam tablosu</li><li>Veriler kendi Google Drive'ınıza otomatik yedeklenir; her günün kopyası ayrıca saklanır</li><li>Telefon ve bilgisayar aynı veriyi görür</li></ul>
+ </div>
+ <div class="ikili"><div class="cerceve"><img loading="lazy" src="img/16-rapor-2.jpg" alt="Raporlar"></div><div class="cerceve"><img loading="lazy" src="img/17-ayar-drive.jpg" alt="Drive eşitleme"></div></div>
+</div></section>
+
+<section><div class="kap">
+ <div style="text-align:center;max-width:720px;margin:0 auto"><span class="etiket">Bilgisayarda da</span><h2>Büyük ekranda bütün tablo</h2></div>
+ <div class="masaustu"><img loading="lazy" src="img/masaustu.jpg" alt="Bilgisayar görünümü"></div>
+ <div class="sss">
+  <details><summary>Öğrenci bilgileri başkası tarafından görülebilir mi?</summary><p>Hayır. Bilgiler sizin telefonunuzda saklanır. Drive yedeğini açarsanız yalnız sizin Google Drive'ınıza kaydedilir. Başka kimse göremez.</p></details>
+  <details><summary>WhatsApp mesajları kendiliğinden mi gider?</summary><p>Mesaj hazır olarak WhatsApp'ta açılır, siz Gönder'e basarsınız. Böylece her mesajı göndermeden önce görürsünüz; ayrıca ücretli bir WhatsApp hizmeti gerekmez.</p></details>
+  <details><summary>Ücretleri farklı olan öğrenciler olabilir mi?</summary><p>Evet. Her öğrencinin ücreti ayrı yazılır: aylık sabit, ders başı ya da paket (ör. 4 ya da 8 derslik). Ödeme günü de öğrenciye göre ayarlanır.</p></details>
+  <details><summary>İnternet olmadan çalışır mı?</summary><p>Evet. Yoklama, ödeme ve raporların hepsi internetsiz çalışır. İnternet yalnızca WhatsApp mesajı ve Drive yedeği için gerekir.</p></details>
+ </div>
+</div></section>
+
+<div class="son"><div class="kap">
+ <h2>Örnek sürümü deneyin</h2>
+ <p>Hayalî öğrencilerle dolu örnek sürümde yoklama alın, ödeme girin, mesajların nasıl hazırlandığını görün. Değişiklikler yalnız sizin cihazınızda kalır.</p>
+ <div class="butonlar"><a class="btn ana" href="ornek/">▶ Örnek sürümü aç</a></div>
+</div></div>
+<footer>Ders Defteri · Örnek sürümdeki tüm kişi ve kurum adları hayalîdir.</footer>
+</body>
+</html>
