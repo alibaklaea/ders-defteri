@@ -322,7 +322,7 @@ function yapilacaklar(){
 const doldur=(t,v)=>t.replace(/\{(\w+)\}/g,(m,k)=>v[k]!==undefined?v[k]:m);
 function telNo(tel){let n=String(tel||'').replace(/\D/g,'');if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n=n.slice(1);if(n.length===10)n=(S.ayarlar.ulke||'90')+n;return n}
 const waLink=(tel,m)=>'https://wa.me/'+telNo(tel)+'?text='+encodeURIComponent(m);
-function temelDeg(o){const k=K(o.kurumId);return{veli:o.veli||'Sayın Veli',ogrenci:o.ad,kurum:k&&!k.bireysel?k.ad:'',ogretmen:S.ayarlar.ogretmen||'',paket:o.paketDers||4}}
+function temelDeg(o){const k=K(o.kurumId);return{veli:o.veli||'Sayın Veli',ogrenci:o.ad,kurum:k&&TUR(k)!=='bireysel'?k.ad:'',ogretmen:S.ayarlar.ogretmen||'',paket:o.paketDers||4}}
 function odemeMesaji(o){
  const v=temelDeg(o);
  if(o.ucretTipi==='donem'){const p=paketDurum(o);const n=p.blok?p.blok*p.n:p.bekleyen;return doldur(S.ayarlar.sablon.donem,{...v,paket:n,tarihler:p.tarihler.map(trT).join(', '),tutar:tl(p.blok?p.tutar:+o.ucret)})}
@@ -374,6 +374,8 @@ function navCiz(){
 }
 function ciz(){navCiz();$('#ana').innerHTML=(DEMO?'<div class="bilgi uyari" style="margin-bottom:14px"><b>Örnek sürüm.</b> Öğrenciler ve ödemeler hayalîdir; istediğiniz gibi deneyin, değişiklikler yalnız bu cihazda kalır. WhatsApp mesajları gönderilmez, yalnız gösterilir.<button class="btn s" onclick="ornekSifirla()">Örneği baştan yükle</button></div>':'')+(G[V]||G.bugun)()}
 function ornekSifirla(){if(!confirm('Örnek veriler baştan yüklensin mi?'))return;S.ogrenciler=[];demoYukle()}
+const TUR=k=>k?(k.tur||(k.bireysel?'bireysel':'kurum')):'kurum';
+const TURAD={kurum:'Kurum',bireysel:'Bireysel',grup:'Grup / sınıf'};
 const kurumCip=k=>k?'<span class="cip"><span class="nokta" style="background:'+k.renk+'"></span>'+esc(k.ad)+'</span>':'';
 
 const G={};
@@ -421,14 +423,14 @@ G.program=()=>{
 G.kurum=()=>{
  if(!UI.kurum||!K(UI.kurum))UI.kurum=S.kurumlar[0]?.id;
  const k=K(UI.kurum);const ay=buAy();
- let h='<div class="bas"><h2>Kurumlar ve ders saatleri</h2><div class="sag"><button class="btn b" onclick="kurumFormu()">'+ik('arti')+'Kurum ekle</button></div></div>';
+ let h='<div class="bas"><h2>Kurumlar ve ders saatleri</h2><div class="sag"><button class="btn" onclick="kurumFormu(null,\'grup\')">'+ik('arti')+'Grup / sınıf ekle</button> <button class="btn b" onclick="kurumFormu()">'+ik('arti')+'Kurum ekle</button></div></div>';
  h+='<div class="sekmeler">'+S.kurumlar.map(x=>'<button class="sekme'+(x.id===UI.kurum?' on':'')+'" onclick="UI.kurum=\''+x.id+'\';ciz()"><span class="nokta" style="background:'+x.renk+'"></span>'+esc(x.ad)+' <span class="kucuk" style="color:inherit;opacity:.7">'+S.ogrenciler.filter(o=>o.aktif&&o.kurumId===x.id).length+'</span></button>').join('')+'</div>';
  if(!k)return h+'<div class="bos">Kurum yok.</div>';
  const ogr=sirala(S.ogrenciler.filter(o=>o.kurumId===k.id),'ad');const akt=ogr.filter(o=>o.aktif);
  const ds=S.dersler.filter(d=>d.kurumId===k.id).sort((a,b)=>a.gun-b.gun||a.saat.localeCompare(b.saat));
  const ks=kurumSaat(k.id,ay);
  const bek=akt.reduce((s,o)=>s+beklenen(o,ay),0);const tah=ogr.reduce((s,o)=>s+odenen(o,ay),0);
- h+='<div class="kart" style="border-top:5px solid '+k.renk+'"><h3>'+esc(k.ad)+(k.bireysel?' <span class="cip">bireysel</span>':'')+'<span class="sag"><button class="btn s" onclick="kurumFormu(\''+k.id+'\')">Düzenle</button></span></h3>'+
+ h+='<div class="kart" style="border-top:5px solid '+k.renk+'"><h3>'+esc(k.ad)+(TUR(k)!=='kurum'?' <span class="cip">'+(TUR(k)==='grup'?'grup / sınıf':'bireysel')+'</span>':'')+'<span class="sag"><button class="btn s" onclick="kurumFormu(\''+k.id+'\')">Düzenle</button></span></h3>'+
  '<div class="kucuk">'+[k.yetkili&&'Yetkili: '+esc(k.yetkili),k.tel&&'Tel: '+esc(k.tel),k.adres&&esc(k.adres),k.saatUcret?'Kurumun saat ücreti: '+tl(k.saatUcret):''].filter(Boolean).join(' · ')+'</div>'+(k.not?'<div class="kucuk" style="margin-top:4px">'+esc(k.not)+'</div>':'')+
  '<div class="izgara i4" style="margin-top:12px"><div class="stat"><div class="e">Aktif öğrenci</div><div class="d">'+akt.length+'</div></div><div class="stat"><div class="e">Haftalık ders</div><div class="d">'+saatF(ds.reduce((a,d)=>a+(+d.sure||60),0)/60)+'</div><div class="k">'+ds.length+' ders saati</div></div><div class="stat"><div class="e">'+AYLAR[+ay.slice(5)-1]+' yapılan</div><div class="d">'+saatF(ks.yap)+'</div><div class="k">plan '+saatF(ks.plan)+(ks.iptal?' · iptal '+saatF(ks.iptal):'')+(k.saatUcret?' · hak ediş '+tl(ks.yap*k.saatUcret):'')+'</div></div><div class="stat"><div class="e">'+AYLAR[+ay.slice(5)-1]+' öğrenci ödemesi</div><div class="d">'+tl(tah)+'</div><div class="k">beklenen '+tl(bek)+'</div></div></div></div>';
  h+='<div class="kart"><h3>Ders saatleri<span class="sag"><button class="btn s b" onclick="dersFormu(null,\''+k.id+'\')">'+ik('arti')+'Ders saati ekle</button></span></h3>'+(ds.length?'<div class="tasma"><table class="t"><tr><th>Gün</th><th>Saat</th><th>Ders / grup</th><th>Süre</th><th>Öğrenci</th><th></th></tr>'+ds.map(d=>'<tr><td>'+GUNLER[d.gun]+'</td><td>'+d.saat+'</td><td><b>'+esc(d.ad)+'</b></td><td>'+(d.sure||60)+' dk</td><td>'+dersOgr(d).map(o=>esc(o.ad.split(' ')[0])).join(', ')+'</td><td class="sayi"><button class="btn s" onclick="yoklamaAc(\''+d.id+'\',\''+sonDersTarihi(d)+'\')">Yoklama</button> <button class="btn s" onclick="dersFormu(\''+d.id+'\')">Düzenle</button></td></tr>').join('')+'</table></div>':'<div class="bos">Bu kurum için ders saati yok. Örn. "Salı 15:30 — 5. sınıf grubu".</div>')+'</div>';
@@ -516,26 +518,28 @@ function ogrDetay(id){
 
 /* ============ FORMLAR ============ */
 const v=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
-function hizliEkle(){modal('<div class="mb"><h2>Ne eklemek istersiniz?</h2><button class="x" onclick="kapat()">×</button></div><div style="display:grid;gap:8px"><button class="btn" onclick="ogrFormu()">'+ik('ogrenci')+'Öğrenci</button><button class="btn" onclick="odemeFormu()">'+ik('odeme')+'Ödeme</button><button class="btn" onclick="dersFormu()">'+ik('program')+'Ders saati</button><button class="btn" onclick="kurumFormu()">'+ik('kurum')+'Kurum</button></div>')}
+function hizliEkle(){modal('<div class="mb"><h2>Ne eklemek istersiniz?</h2><button class="x" onclick="kapat()">×</button></div><div style="display:grid;gap:8px"><button class="btn" onclick="ogrFormu()">'+ik('ogrenci')+'Öğrenci</button><button class="btn" onclick="odemeFormu()">'+ik('odeme')+'Ödeme</button><button class="btn" onclick="dersFormu()">'+ik('program')+'Ders saati</button><button class="btn" onclick="kurumFormu()">'+ik('kurum')+'Kurum</button><button class="btn" onclick="kurumFormu(null,\'grup\')">'+ik('kurum')+'Grup / sınıf</button></div>')}
 
-function kurumFormu(id){
- const k=id?K(id):{ad:'',renk:RENKLER[S.kurumlar.length%RENKLER.length],saatUcret:'',yetkili:'',tel:'',adres:'',not:'',bireysel:false};
- modal('<div class="mb"><h2>'+(id?'Kurumu düzenle':'Yeni kurum')+'</h2><button class="x" onclick="kapat()">×</button></div>'+
- '<label class="a">Kurum adı</label><input class="g" id="kAd" value="'+esc(k.ad)+'" placeholder="Örn. Bilge Koleji, Halk Eğitim, Ev dersleri">'+
+function kurumFormu(id,yt){
+ const k=id?K(id):{ad:'',renk:RENKLER[S.kurumlar.length%RENKLER.length],saatUcret:'',yetkili:'',tel:'',adres:'',not:'',bireysel:yt==='bireysel',tur:yt||'kurum'};const tr=TUR(k);
+ modal('<div class="mb"><h2>'+(id?TURAD[tr]+' düzenle':'Yeni '+TURAD[tr].toLowerCase())+'</h2><button class="x" onclick="kapat()">×</button></div>'+
+ '<label class="a">Türü</label><div class="secim" id="kTur">'+[['kurum','Kurum (okul, merkez)'],['bireysel','Bireysel (birebir)'],['grup','Grup dersi / sınıf']].map(([x,a])=>'<label><input type="radio" name="kTur" value="'+x+'"'+(tr===x?' checked':'')+' onchange="kurumTurCiz(this.value)">'+a+'</label>').join('')+'</div>'+
+ '<label class="a" id="kAdE">Kurum adı</label><input class="g" id="kAd" value="'+esc(k.ad)+'">'+
+ '<div id="kKurumAlan">'+
  '<label class="a">Renk</label><div class="secim">'+RENKLER.map(r=>'<label style="padding:4px"><input type="radio" name="kRenk" value="'+r+'"'+(k.renk===r?' checked':'')+'><span class="nokta" style="background:'+r+';width:18px;height:18px"></span></label>').join('')+'</div>'+
  '<div class="ik"><div><label class="a">Yetkili kişi</label><input class="g" id="kYet" value="'+esc(k.yetkili)+'"></div><div><label class="a">Kurum telefonu</label><input class="g" id="kTel" value="'+esc(k.tel)+'"></div></div>'+
- '<label class="a">Kurumun size saat ücreti (varsa)</label><input class="g" id="kSU" type="number" value="'+esc(k.saatUcret)+'" placeholder="Kurum size saat başı ödüyorsa yazın">'+
+ '<label class="a">Kurumun size saat ücreti (varsa)</label><input class="g" id="kSU" type="number" value="'+esc(k.saatUcret)+'" placeholder="Kurum size saat başı ödüyorsa yazın"></div>'+
  '<label class="a">Adres</label><input class="g" id="kAdr" value="'+esc(k.adres||'')+'">'+
  '<label class="a">Not</label><input class="g" id="kNot" value="'+esc(k.not)+'">'+
- '<label class="a" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="kBir"'+(k.bireysel?' checked':'')+'> Bireysel (birebir) dersler başlığı</label>'+
- '<div class="ma">'+(id?'<button class="btn k" onclick="kurumSil(\''+id+'\')">Sil</button>':'')+'<button class="btn" onclick="kapat()">Vazgeç</button><button class="btn b" onclick="kurumKaydet(\''+(id||'')+'\')">Kaydet</button></div>');
- setTimeout(()=>$('#kAd')?.focus(),50);
+  '<div class="ma">'+(id?'<button class="btn k" onclick="kurumSil(\''+id+'\')">Sil</button>':'')+'<button class="btn" onclick="kapat()">Vazgeç</button><button class="btn b" onclick="kurumKaydet(\''+(id||'')+'\')">Kaydet</button></div>');
+ kurumTurCiz(tr);setTimeout(()=>$('#kAd')?.focus(),50);
 }
+function kurumTurCiz(x){$('#kAdE').textContent={kurum:'Kurum adı',bireysel:'Başlık',grup:'Grup / sınıf adı'}[x];$('#kAd').placeholder={kurum:'Örn. Bilge Koleji, Halk Eğitim',bireysel:'Örn. Bireysel Dersler, Ev dersleri',grup:'Örn. 3-A, Satranç başlangıç grubu, Cumartesi grubu'}[x];$('#kKurumAlan').style.display=x==='kurum'?'':'none'}
 function kurumKaydet(id){
- const ad=v('kAd');if(!ad)return alert('Kurum adını yazın');
- const x={ad,renk:(document.querySelector('[name=kRenk]:checked')||{}).value||RENKLER[0],yetkili:v('kYet'),tel:v('kTel'),saatUcret:+v('kSU')||0,adres:v('kAdr'),not:v('kNot'),bireysel:$('#kBir').checked};
+ const ad=v('kAd'),tr=(document.querySelector('[name=kTur]:checked')||{}).value||'kurum';if(!ad)return alert(tr==='grup'?'Grup / sınıf adını yazın':'Adı yazın');
+ const x={ad,renk:(document.querySelector('[name=kRenk]:checked')||{}).value||RENKLER[0],yetkili:v('kYet'),tel:v('kTel'),saatUcret:+v('kSU')||0,adres:v('kAdr'),not:v('kNot'),tur:tr,bireysel:tr==='bireysel'};
  if(id)Object.assign(K(id),x);else{x.id=uid();S.kurumlar.push(x);UI.kurum=x.id}
- kaydet();kapat();if(V!=='kurum')git('kurum');else ciz();toast('Kurum kaydedildi');
+ kaydet();kapat();if(V!=='kurum')git('kurum');else ciz();toast(TURAD[tr]+' kaydedildi');
 }
 function kurumSil(id){
  const n=S.ogrenciler.filter(o=>o.kurumId===id).length;
@@ -549,7 +553,7 @@ function dersFormu(id,kid){
  if(!S.kurumlar.length)return kurumFormu();
  const d=id?D(id):{kurumId:kid||UI.kurum||S.kurumlar[0].id,ad:'',gun:gunNo(bugun()),saat:'15:00',sure:60,ogrenciIds:[]};
  modal('<div class="mb"><h2>'+(id?'Ders saatini düzenle':'Yeni ders saati')+'</h2><button class="x" onclick="kapat()">×</button></div>'+
- '<label class="a">Kurum</label><select class="g" id="dK" onchange="dersOgrCiz(this.value,[])">'+S.kurumlar.map(k=>'<option value="'+k.id+'"'+(k.id===d.kurumId?' selected':'')+'>'+esc(k.ad)+'</option>').join('')+'</select>'+
+ '<label class="a">Kurum / grup</label><select class="g" id="dK" onchange="dersOgrCiz(this.value,[])">'+S.kurumlar.map(k=>'<option value="'+k.id+'"'+(k.id===d.kurumId?' selected':'')+'>'+esc(k.ad)+'</option>').join('')+'</select>'+
  '<label class="a">Ders / grup adı</label><input class="g" id="dAd" value="'+esc(d.ad)+'" placeholder="Örn. 5. sınıf matematik grubu, Elif birebir">'+
  '<div class="ik"><div><label class="a">Gün</label><select class="g" id="dGun">'+GUNLER.slice(1).map((g,i)=>'<option value="'+(i+1)+'"'+(+d.gun===i+1?' selected':'')+'>'+g+'</option>').join('')+'</select></div><div><label class="a">Başlangıç saati</label><input class="g" type="time" id="dSaat" value="'+d.saat+'"></div></div>'+
  '<label class="a">Süre (dakika)</label><input class="g" type="number" id="dSure" value="'+(d.sure||60)+'" step="5">'+
@@ -572,7 +576,7 @@ function ogrFormu(id,kid){
  const sec=id?ogrDersleri(o).map(d=>d.id):[];
  modal('<div class="mb"><h2>'+(id?'Öğrenciyi düzenle':'Yeni öğrenci')+'</h2><button class="x" onclick="kapat()">×</button></div>'+
  '<label class="a">Ad soyad</label><input class="g" id="oAd" value="'+esc(o.ad)+'">'+
- '<label class="a">Kurum</label><select class="g" id="oK" onchange="ogrDersCiz(this.value,[])">'+S.kurumlar.map(k=>'<option value="'+k.id+'"'+(k.id===o.kurumId?' selected':'')+'>'+esc(k.ad)+'</option>').join('')+'</select>'+
+ '<label class="a">Kurum / grup</label><select class="g" id="oK" onchange="ogrDersCiz(this.value,[])">'+S.kurumlar.map(k=>'<option value="'+k.id+'"'+(k.id===o.kurumId?' selected':'')+'>'+esc(k.ad)+'</option>').join('')+'</select>'+
  '<label class="a">Katıldığı ders saatleri</label><div class="secim" id="oDers"></div>'+
  '<div class="ik"><div><label class="a">Veli adı</label><input class="g" id="oVeli" value="'+esc(o.veli)+'" placeholder="Örn. Ayşe Hanım"></div><div><label class="a">Veli WhatsApp telefonu</label><input class="g" id="oTel" type="tel" value="'+esc(o.tel)+'" placeholder="05xx xxx xx xx"></div></div>'+
  '<div class="ik"><div><label class="a">Ücret şekli</label><select class="g" id="oTip" onchange="$(\'#paketAlan\').style.display=(this.value===\'paket\'||this.value===\'donem\')?\'block\':\'none\'">'+[['aylik','Aylık sabit ücret'],['ders','Ders başı ücret'],['donem','Her 4 haftada bir (gelinen haftaya göre, sonradan)'],['paket','Paket (önceden ödenir)']].map(([k,a])=>'<option value="'+k+'"'+(o.ucretTipi===k?' selected':'')+'>'+a+'</option>').join('')+'</select></div><div><label class="a">Ücret (₺)</label><input class="g" id="oUc" type="number" value="'+esc(o.ucret)+'"></div></div>'+
