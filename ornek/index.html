@@ -409,7 +409,7 @@ G.bugun=()=>{
  const tah=S.odemeler.filter(p=>p.tarih.startsWith(buAy())).reduce((s,p)=>s+(+p.tutar||0),0);
  const hp=pzt(t);let hy=0;for(const v of S.yoklamalar)if(!v.iptal&&v.tarih>=hp&&v.tarih<=t)for(const d of Object.values(v.durum))if(d==='y')hy++;
  let h='<div class="bas"><div><h2>'+(S.ayarlar.ogretmen?'Merhaba '+esc(S.ayarlar.ogretmen.split(' ')[0])+' 👋':'Bugün')+'</h2><div class="alt-baslik">'+trT(t)+' '+GUNLER[gunNo(t)]+'</div></div><div class="sag gizle-m"><button class="btn" onclick="odemeFormu()">'+ik('odeme')+'Ödeme al</button><button class="btn b" onclick="hizliEkle()">'+ik('arti')+'Ekle</button></div></div>';
- if(!S.ogrenciler.length)h+='<div class="bilgi">Henüz kayıt yok. Önce <b>Kurumlar</b>\'dan çalıştığınız kurumları ve ders saatlerini, sonra <b>Öğrenciler</b>\'i ekleyin. Denemek isterseniz örnek veri yükleyebilirsiniz.<button class="btn s y" onclick="demoYukle()">Örnek veriyle dene</button><button class="btn s" onclick="git(\'kurum\')">Kurum ekle</button></div>';
+ if(!S.ogrenciler.length)h+=DEMO?'<div class="bilgi">Henüz kayıt yok. Önce <b>Kurumlar</b>\'dan çalıştığınız kurumları ve ders saatlerini, sonra <b>Öğrenciler</b>\'i ekleyin. Denemek isterseniz örnek veri yükleyebilirsiniz.<button class="btn s y" onclick="demoYukle()">Örnek veriyle dene</button><button class="btn s" onclick="git(\'kurum\')">Kurum ekle</button></div>':'<div class="bilgi">Henüz kayıt yok. Size gönderilen öğrenci linkini açın ya da <b>Kurumlar</b>\'dan kurum ve ders saati, sonra <b>Öğrenciler</b>\'i ekleyin.<button class="btn s" onclick="git(\'kurum\')">Kurum ekle</button></div>';
  if(izinDurumu()==='default')h+='<div class="bilgi">Ödeme günü gelen ve derse gelmeyen öğrenciler için bildirim almak ister misiniz?<button class="btn s y" onclick="bildirimIzni()">Bildirimleri aç</button></div>';
  if(S.ogrenciler.length)h+=eksikKart();
  if(y.yedek)h+='<div class="bilgi uyari">Son yedeğin üzerinden 1 haftadan fazla geçti. Veriler bu cihazda tutuluyor; telefon değişirse kaybolmasın.<button class="btn s" onclick="yedekIndir()">Yedek indir</button></div>';
@@ -521,7 +521,7 @@ G.ayar=()=>{
  let h='<div class="bas"><h2>Ayarlar</h2></div>';
  h+='<div class="izgara i2"><div><div class="kart"><h3>Genel</h3><label class="a">Öğretmen adı (mesajların altına yazılır)</label><input class="g" value="'+esc(a.ogretmen)+'" onchange="S.ayarlar.ogretmen=this.value;kaydet();navCiz()"><div class="ik"><div><label class="a">Ülke kodu</label><input class="g" value="'+esc(a.ulke)+'" onchange="S.ayarlar.ulke=this.value.replace(/\\D/g,\'\')||\'90\';kaydet()"></div><div><label class="a">Ödemeyi kaç gün önceden uyar</label><input class="g" type="number" min="0" max="15" value="'+a.vadeOnce+'" onchange="S.ayarlar.vadeOnce=+this.value;kaydet()"></div></div><label class="a">Ders başlamadan kaç dakika önce bildir</label><input class="g" type="number" min="0" max="120" value="'+a.dersOnce+'" onchange="S.ayarlar.dersOnce=+this.value;kaydet()"></div>';
  h+='<div class="kart"><h3>Bildirimler</h3><p class="kucuk">'+(AND?'Uygulama kapalıyken de bildirim gelir: ders başlamadan önce, ders bitince (yoklama), ödeme günü sabahı 09:00 ve gecikmiş ödemeler için her sabah.':'Tarayıcıda bildirimler uygulama açıkken gelir. Kapalıyken de hatırlatma için takvim dosyasını telefon takvimine ekleyin (telefon uygulamasında buna gerek yok).')+'</p><p>Durum: <b>'+({granted:'Açık ✓',denied:'Engellendi ('+(AND?'telefon Ayarlar → Uygulamalar → Ders Defteri → Bildirimler':'tarayıcı ayarlarından')+' izin verin)',default:'Kapalı',yok:'Bu tarayıcı desteklemiyor'}[izin])+'</b></p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn y" onclick="bildirimIzni()">Bildirimleri aç</button><button class="btn" onclick="bildir(\'Ders Defteri\',\'Bildirimler çalışıyor ✓\',\'test\')">Deneme bildirimi</button><button class="btn" onclick="takvimIndir()">📅 Takvim dosyası (.ics)</button></div><p class="kucuk">Takvim dosyası: her öğrencinin aylık ödeme günü (sabah 09:00 alarmlı) ve haftalık dersleriniz ('+a.dersOnce+' dk önce alarmlı). Telefonda açınca Google/iPhone takvimine eklenir.</p></div>';
- h+=''+driveKart()+'<div class="kart"><h3>Yedek ve veri</h3><p class="kucuk">Tüm bilgiler bu cihazda saklanır; Google Drive eşitlemesi açıksa ayrıca yalnız sizin Drive\'ınıza kaydedilir. Drive bağlı değilse haftada bir yedek alıp kendinize gönderin. Başka cihaza geçerken yedeği orada "Yedekten geri yükle" ile açın.</p><p class="kucuk">Son yedek: <b>'+(a.sonYedek?trT(a.sonYedek):'hiç alınmadı')+'</b> · '+S.ogrenciler.length+' öğrenci, '+S.yoklamalar.length+' yoklama, '+S.odemeler.length+' ödeme</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn b" onclick="yedekIndir()">Yedek indir</button><button class="btn" onclick="$(\'#dosya\').click()">Yedekten geri yükle</button><button class="btn" onclick="demoYukle()">Örnek veri yükle</button><button class="btn k" onclick="sifirla()">Tüm verileri sil</button></div></div></div>';
+ h+=''+driveKart()+'<div class="kart"><h3>Yedek ve veri</h3><p class="kucuk">Tüm bilgiler bu cihazda saklanır; Google Drive eşitlemesi açıksa ayrıca yalnız sizin Drive\'ınıza kaydedilir. Drive bağlı değilse haftada bir yedek alıp kendinize gönderin. Başka cihaza geçerken yedeği orada "Yedekten geri yükle" ile açın.</p><p class="kucuk">Son yedek: <b>'+(a.sonYedek?trT(a.sonYedek):'hiç alınmadı')+'</b> · '+S.ogrenciler.length+' öğrenci, '+S.yoklamalar.length+' yoklama, '+S.odemeler.length+' ödeme</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn b" onclick="yedekIndir()">Yedek indir</button><button class="btn" onclick="$(\'#dosya\').click()">Yedekten geri yükle</button>'+(DEMO?'<button class="btn" onclick="demoYukle()">Örnek veri yükle</button>':'')+'<button class="btn k" onclick="sifirla()">Tüm verileri sil</button></div></div></div>';
  h+='<div><div class="kart"><h3>WhatsApp mesaj şablonları</h3><p class="kucuk">Kullanılabilir alanlar: <b>{veli} {ogrenci} {kurum} {ay} {tutar} {tarih} {tarihler} {gun} {saat} {ders} {paket} {ogretmen}</b></p>'+[['odeme','Ödeme hatırlatma (aylık / ders başı)'],['donem','4 hafta doldu (gelinen haftaya göre)'],['paket','Paket bitti'],['devamsizlik','Derse gelmedi'],['makbuz','Ödeme alındı (teşekkür)'],['iptal','Ders iptali']].map(([k,ad])=>'<label class="a">'+ad+'</label><textarea class="g" onchange="S.ayarlar.sablon.'+k+'=this.value;kaydet();toast(\'Kaydedildi\')">'+esc(a.sablon[k])+'</textarea>').join('')+'<div class="ma"><button class="btn s" onclick="if(confirm(\'Şablonlar varsayılana dönsün mü?\')){S.ayarlar.sablon={...SABLON};kaydet();ciz()}">Varsayılana dön</button></div></div></div></div>';
  return h;
 };
@@ -929,6 +929,14 @@ function driveBagla(){const url=v('dUrl'),an=v('dAn');if(!/^https:\/\/script\.go
 
 /* ============ ŞİFRELİ VERİ LİNKİ ============ */
 // GitHub'daki veri/<ad>.enc dosyası AES-GCM ile şifreli; anahtar yalnız linkte. Aynı paket ikinci kez yüklenmez.
+// Tam veri (öğrenciler, dersler, yoklamalar, ödemeler) yükler; içinde seçim bekleyen veli bilgisi varsa kontrol ekranını açar.
+function tamVeriYukle(x,ad){
+ const eski=S.ayarlar,bek=x.bekleyenVeli;delete x.bekleyenVeli;S=x;const b=bos();
+ S.ayarlar={...b.ayarlar,...(x.ayarlar||{}),sablon:{...SABLON,...((x.ayarlar||{}).sablon||{})},drive:eski.drive||{},yuklenenPaketler:[...new Set([...(eski.yuklenenPaketler||[]),...((x.ayarlar||{}).yuklenenPaketler||[]),ad])]};
+ for(const k2 of['kurumlar','dersler','ogrenciler','yoklamalar','odemeler','mesajlar'])S[k2]=S[k2]||[];
+ kaydet();ciz();toast(x.ogrenciler.length+' öğrenci yüklendi ✓');
+ if(bek&&bek.length)setTimeout(()=>aktarOnizle(bek,{kaynak:'link',baslik:'İki öğrenci için seçim gerekiyor'}),700);
+}
 async function sifreliVeriYukle(ad,k){
  try{
   const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'==='.slice((s.length+3)%4)),c=>c.charCodeAt(0));
@@ -941,9 +949,7 @@ async function sifreliVeriYukle(ad,k){
   if(x.tur==='veli'&&Array.isArray(x.satirlar)){aktarOnizle(x.satirlar,{kaynak:'link',paket:ad,baslik:x.baslik||''});return}
   if(!x.surum||!x.ogrenciler)throw new Error('Geçersiz veri');
   if(S.ogrenciler.length&&!confirm('Linkteki veriler ('+x.ogrenciler.length+' öğrenci) bu cihazdaki '+S.ogrenciler.length+' öğrencinin yerine geçecek. Devam edilsin mi? (Emin değilseniz önce Ayarlar → Yedek indir yapın.)'))return;
-  const eski=S.ayarlar;S=x;const b=bos();S.ayarlar={...b.ayarlar,...(x.ayarlar||{}),sablon:{...SABLON,...((x.ayarlar||{}).sablon||{})},drive:eski.drive||{},yuklenenPaketler:[...(eski.yuklenenPaketler||[]),ad]};
-  for(const k2 of['kurumlar','dersler','ogrenciler','yoklamalar','odemeler','mesajlar'])S[k2]=S[k2]||[];
-  kaydet();ciz();toast(x.ogrenciler.length+' öğrenci yüklendi ✓');
+  tamVeriYukle(x,ad);
  }catch(e){alert('Veriler yüklenemedi: '+(e.name==='OperationError'?'link eksik ya da hatalı kopyalanmış':e.message))}
 }
 
@@ -1080,7 +1086,7 @@ function aktarCiz(odak){
   '<optgroup label="Diğer öğrenciler">'+dig.map(o=>'<option value="'+o.id+'"'+(x.hedef===o.id?' selected':'')+'>'+esc(o.ad)+' — '+esc(K(o.kurumId)?.ad||'')+'</option>').join('')+'</optgroup></select>'};
  const fark=(eski,yeni)=>eski&&yeni&&String(eski)!==String(yeni)?'<div class="kucuk">Şu an: <s>'+esc(eski)+'</s></div>':'';
  let h='<div class="mb"><div><h2>Kontrol edin</h2><div class="alt-baslik">'+(AK.baslik?esc(AK.baslik)+' · ':'')+L.length+' öğrenci bilgisi bulundu. İşaretli olanlar kaydedilir; boş bırakılan bilgi eskisini silmez.</div></div><button class="x" onclick="akKapat()">×</button></div>';
- h+='<div class="cips" style="margin-bottom:10px"><span class="rz odendi">✓ '+n.ok+' eşleşti</span>'+(n.sec?'<span class="rz gecikti">? '+n.sec+' seçim bekliyor</span>':'')+(n.yeni?'<span class="rz birikiyor">➕ '+n.yeni+' yeni öğrenci</span>':'')+'</div>';
+ h+='<div class="cips" style="margin-bottom:10px">'+(n.ok?'<span class="rz odendi">✓ '+n.ok+' eşleşti</span>':'')+(n.sec?'<span class="rz gecikti">? '+n.sec+' seçim bekliyor</span>':'')+(n.yeni?'<span class="rz birikiyor">➕ '+n.yeni+' yeni öğrenci</span>':'')+'</div>';
  h+='<div class="ak-liste">'+L.map((x,i)=>{
   const o=x.hedef&&x.hedef!=='yeni'?O(x.hedef):null;const cift=o&&say[o.id]>1;
   const rz_=x.durum==='ok'?(cift?rz('gecikti','İki satır aynı öğrenciye'):rz('odendi','Eşleşti')):x.durum==='yeni'?rz('birikiyor','Yeni öğrenci'):rz('gecikti','Seçin');
@@ -1129,7 +1135,9 @@ function eksikBilgi(){const a=S.ogrenciler.filter(o=>o.aktif);return{tel:a.filte
 /* ============ BAŞLAT ============ */
 if(!AND&&!DEMO&&'serviceWorker'in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 ciz();
-if((DEMO||/[?&]ornek/.test(location.search))&&!S.ogrenciler.length)demoYukle();
+if(DEMO&&!S.ogrenciler.length)demoYukle();
+// Pro APK: Mahmut Hoca'nın gerçek listesi uygulamanın içinde gelir (yalnız APK'da var, sitede yok). Boşsa ilk açılışta yüklenir.
+if(AND&&!DEMO&&!S.ogrenciler.length)fetch('veri/baslangic.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(x=>{if(x&&x.ogrenciler&&!S.ogrenciler.length)tamVeriYukle(x,'baslangic')}).catch(()=>{});
 if(LINK&&!DEMO)sifreliVeriYukle(LINK.ad,LINK.k);
 // Uygulama açıkken ikinci bir link açılırsa sayfa yenilenmez: adres değişimini de yakala.
 window.addEventListener('hashchange',()=>{const m=location.hash.match(/veri=([\w-]+)&k=([\w-]+)/);if(!m||DEMO)return;history.replaceState(null,'',location.pathname+location.search+'#bugun');sifreliVeriYukle(m[1],m[2])});
